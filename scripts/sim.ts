@@ -7,6 +7,7 @@ import { CPU_CHARACTERS, pickCpu } from '../src/game/cpu';
 import { addExp, atLevel, expFor, growthOf } from '../src/game/level';
 import { fight, pct, pick, randomItem, randomRobot } from './battle-lib';
 import { ITEM_KINDS, withItem } from '../src/game/items';
+import { withFusion } from '../src/game/fusion';
 import { BOSS_SLOT, CHAPTERS, CHAPTER_SIZE, chapterLevel, enemyAt } from '../src/game/story';
 
 const N = 1500 * CPU_CHARACTERS.length;
@@ -200,3 +201,50 @@ for (const ch of CHAPTERS) {
   }
 }
 console.log(`  ストーリーのボス（同じレベル）に、アイテムを持って挑む：勝率 ${pct(bossW, BI * CHAPTERS.length)}（持たないときは約50%）`);
+
+// ── 合体（2026-11-29。src/game/fusion.ts・docs/FUSION.md）──
+// ランダムなロボ（ベース）に、別のランダムなロボ（相手）を合体させ、合体していないランダムなロボと戦わせる（先と後を半分ずつ。Lv1・10・25 をまぜる）。
+// 平均で約60%（アイテムと同じ）・★1 で約52%・★5 で約70% になっているのがよい。
+// あわせて、合体 対 アイテム（約50%がよい。どちらを選んでも損をしない）・コンピュータの敵・ストーリーのボス（相手も同じレベル）も出す
+const F = 9000;
+console.log('合体（合体 対 そのまま。平均 約60%・★1 約52%・★5 約70% がよい）：');
+let fusW = 0;
+const byStar: Record<number, [number, number]> = {};
+for (let i = 0; i < F; i++) {
+  const lv = [1, 10, 25][i % 3];
+  const a = withFusion(atLevel(randomRobot(`fa${i}`), lv), atLevel(randomRobot(`fp${i}`), lv));
+  const b = atLevel(randomRobot(`fb${i}`), lv);
+  const swap = i % 2 === 1;
+  const win = (swap ? fight(b, a) : fight(a, b)).winner === (swap ? 1 : 0);
+  if (win) fusW++;
+  const s = a.fusion!.stars;
+  byStar[s] ??= [0, 0];
+  byStar[s][0] += win ? 1 : 0;
+  byStar[s][1]++;
+}
+console.log(
+  `  平均 ${pct(fusW, F)}  ` +
+    [1, 2, 3, 4, 5].map((s) => `★${s} ${pct(byStar[s]?.[0] ?? 0, byStar[s]?.[1] ?? 1)}（${pct(byStar[s]?.[1] ?? 0, F)}の組み合わせ）`).join(' ・ '),
+);
+let fvi = 0;
+let fvc = 0;
+const FI = 4000;
+for (let i = 0; i < FI; i++) {
+  const lv = [1, 10, 25][i % 3];
+  const a = withFusion(atLevel(randomRobot(`ga${i}`), lv), atLevel(randomRobot(`gp${i}`), lv));
+  const b = atLevel(withItem(randomRobot(`gb${i}`), randomItem(ITEM_KINDS[i % ITEM_KINDS.length], `gi${i}`)), lv);
+  const swap = i % 2 === 1;
+  if ((swap ? fight(b, a) : fight(a, b)).winner === (swap ? 1 : 0)) fvi++;
+  if (fight(withFusion(randomRobot(`gc${i}`), randomRobot(`gq${i}`)), pickCpu()).winner === 0) fvc++;
+}
+console.log(`  合体 対 アイテムを持ったロボ：勝率 ${pct(fvi, FI)}（約50%がよい）`);
+console.log(`  合体したロボ 対 コンピュータの敵：勝率 ${pct(fvc, FI)}（アイテムを持つと約63%）`);
+let fusBossW = 0;
+for (const ch of CHAPTERS) {
+  for (let i = 0; i < BI; i++) {
+    const lv = chapterLevel(ch.no);
+    const c = withFusion(atLevel(randomRobot(`fb${ch.no}-${i}`), lv), atLevel(randomRobot(`fq${ch.no}-${i}`), lv));
+    if (fight(c, atLevel(enemyAt(ch.no, BOSS_SLOT)!, lv)).winner === 0) fusBossW++;
+  }
+}
+console.log(`  ストーリーのボス（同じレベル）に、合体して挑む（相手も同じレベル）：勝率 ${pct(fusBossW, BI * CHAPTERS.length)}（アイテムを持つと約63%）`);

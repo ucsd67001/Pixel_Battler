@@ -7,11 +7,13 @@
 //   ?showroom&items=humanoid … その形のロボに、8種類のアイテムを一つずつ持たせてならべる（humanoid・floater・beast。&kinds=sword,axe でえらんで。2026-11-26）
 //   ?showroom&item=sword … ならべたロボ全員に、そのアイテムを持たせる（&size=large・&deco=gem も使える）
 //   ?showroom&battle=1&item=staff … アイテムを持たせて、バトルする（&foeitem=gun で、敵にも持たせる。&foe=9 で敵のロボをえらぶ）
+//   ?showroom&only=0,8&fuse=9 … ならべたロボ全員に、9番のロボを合体させる（&battle=0&fuse=9 で、合体してバトル。&foefuse=2 で、敵も合体。2026-11-29。docs/FUSION.md）
 
-import type { CharacterSpec } from '../game/types';
+import type { Character, CharacterSpec } from '../game/types';
 import { buildItem, ITEM_DECOS, ITEM_KINDS, ITEM_SIZES, isItemKind, withItem, type ItemKind, type ItemSpec } from '../game/items';
 import { CPU_CHARACTERS } from '../game/cpu';
 import { enemyAt } from '../game/story';
+import { withFusion } from '../game/fusion';
 import { StageView } from './StageView';
 import { Battle } from './Battle';
 import { posesOf, proportionsOf, setPose, type PoseName } from '../three/robot';
@@ -91,6 +93,11 @@ const itemOf = (kind: ItemKind, q: URLSearchParams): ItemSpec => {
 
 export function Showroom() {
   const q = new URLSearchParams(location.search);
+  // &fuse=9 … 9番のロボを相手にして合体させる（ベースと相手は、別の写真の印にする）
+  const partnerSpec = q.has('fuse') ? SPECS[Number(q.get('fuse'))] : undefined;
+  const fuse = (c: Character): Character =>
+    partnerSpec ? withFusion(c, { ...CPU_CHARACTERS[1], id: 'showroom-partner', seed: 'showroom-partner', source: 'local', spec: partnerSpec }) : c;
+  const fusedSpec = (spec: CharacterSpec) => fuse({ ...CPU_CHARACTERS[0], id: 'showroom', seed: 'showroom', source: 'local', spec }).spec;
   const itemsForm = q.get('items');
   // アイテムが見やすいように、暗めの色のロボにする
   const dark = { primary: '#3a3550', secondary: '#7a6bb6', accent: '#c9a24a', eye: '#ff4ad6' };
@@ -123,13 +130,20 @@ export function Showroom() {
     const spec = SPECS[Number(q.get('battle'))] ?? SPECS[0];
     const back = () => location.reload();
     const foeItem = q.get('foeitem');
-    const player = withItem(
-      { ...CPU_CHARACTERS[0], id: 'showroom', source: 'local', spec },
-      isItemKind(oneItem) ? buildItem(itemOf(oneItem, q), 'showroom-item', 'local') : undefined,
-    );
+    const player = partnerSpec
+      ? fuse({ ...CPU_CHARACTERS[0], id: 'showroom', seed: 'showroom', source: 'local', spec })
+      : withItem(
+          { ...CPU_CHARACTERS[0], id: 'showroom', source: 'local', spec },
+          isItemKind(oneItem) ? buildItem(itemOf(oneItem, q), 'showroom-item', 'local') : undefined,
+        );
     const foeSpec = q.has('foe') ? SPECS[Number(q.get('foe'))] : undefined;
-    const enemy =
-      foeSpec || isItemKind(foeItem)
+    const foePartner = q.has('foefuse') ? SPECS[Number(q.get('foefuse'))] : undefined;
+    const enemy = foePartner
+      ? withFusion(
+          { ...CPU_CHARACTERS[1], id: 'showroom-foe', seed: 'showroom-foe', ...(foeSpec ? { spec: foeSpec } : {}) },
+          { ...CPU_CHARACTERS[2], id: 'showroom-foe-partner', seed: 'showroom-foe-partner', spec: foePartner },
+        )
+      : foeSpec || isItemKind(foeItem)
         ? withItem(
             { ...CPU_CHARACTERS[1], id: 'showroom-foe', ...(foeSpec ? { spec: foeSpec } : {}) },
             isItemKind(foeItem) ? buildItem(itemOf(foeItem, q), 'showroom-foe-item', 'local') : undefined,
@@ -139,7 +153,7 @@ export function Showroom() {
   }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(4, list.length)}, 1fr)`, gap: 4, padding: 4, background: '#0b0d14', minHeight: '100vh' }}>
-      {list.map((spec, i) => (
+      {(partnerSpec ? list.map(fusedSpec) : list).map((spec, i) => (
         <div key={i} style={{ height: list.length > 4 ? '48vh' : '96vh', position: 'relative' }}>
           {vary && (
             <div style={{ position: 'absolute', zIndex: 1, left: 4, top: 4, font: '10px monospace', color: '#cfe' }}>

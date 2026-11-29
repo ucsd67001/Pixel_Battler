@@ -1,6 +1,7 @@
 // ふたりで対戦の部屋。自分のロボを選んで入り、あいてが入ってきたら「バトル開始！」。
 // 部屋はいまは一つだけ。入れるのは二人まで。Google でログインした人ならだれでも入れる。
 // 知らない人とも会うので、出すのはロボの名前だけ。写真は自分のものだけ、自分の画面に出す。
+// 入る前に「どうやって戦う？」（そのまま・アイテム・合体）を選ぶ（BattlePrep。2026-11-29。docs/FUSION.md）
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Character } from '../game/types';
@@ -9,7 +10,10 @@ import { useItemBox } from '../game/itemBox';
 import { ELEMENT_INFO } from '../game/data';
 import { RosterTools, useRosterView } from './RobotRoster';
 import { login, useUser } from '../lib/firebase';
-import { isLocalRoom, makeNetBattle, openRoomLink, RoomSession, type NetBattle, type RoomPlayer, type RoomState } from '../net/room';
+import {
+  fairChar, isLocalRoom, makeNetBattle, openRoomLink, RoomSession, withPartner, type NetBattle, type RoomPlayer, type RoomState,
+} from '../net/room';
+import { BattlePrep, useLoadout } from './BattlePrep';
 
 type Status = 'loading' | 'login' | 'error' | 'ready';
 
@@ -24,7 +28,9 @@ function Slot({ p, label, me, thumb }: { p?: RoomPlayer; label: string; me?: boo
         </div>
       </div>
     );
-  const el = ELEMENT_INFO[p.char.spec.element];
+  // 部屋のロボは、こちらの画面で作り直したもので見せる（合体していれば、合体した名前）
+  const c = fairChar(p.char);
+  const el = ELEMENT_INFO[c.spec.element];
   return (
     <div className={`room-slot${me ? ' me' : ''}`} style={{ '--el': el.color } as CSSProperties}>
       <div className="room-slot-label">{label}</div>
@@ -32,9 +38,12 @@ function Slot({ p, label, me, thumb }: { p?: RoomPlayer; label: string; me?: boo
         {thumb ? <img src={thumb} alt="" /> : <span className="noimg" style={{ background: el.color }} />}
         <div>
           <div className="room-robot">
-            <b>{p.char.spec.name}</b> <span className={`rank mini rank-${p.char.rank}`}>{p.char.rank}</span>
+            <b>{c.spec.name}</b> <span className={`rank mini rank-${c.rank}`}>{c.rank}</span>
           </div>
-          <div className="room-el">{el.label}</div>
+          <div className="room-el">
+            {el.label}
+            {c.fusion && <span className="room-fusion">合体 {'★'.repeat(c.fusion.stars)}</span>}
+          </div>
         </div>
       </div>
     </div>
@@ -55,7 +64,8 @@ export function Room({
   const user = useUser();
   const [status, setStatus] = useState<Status>(session ? 'ready' : 'loading');
   const [state, setState] = useState<RoomState>(session?.state ?? { players: [], battle: null });
-  const hangar = useGarage().list;
+  const garage = useGarage();
+  const hangar = garage.list;
   const view = useRosterView(hangar);
   const box = useItemBox();
   const [pick, setPick] = useState<Character | null>(null);
@@ -98,15 +108,20 @@ export function Room({
   const joined = !!me;
   // 選べるのは、いま並んでいる（しぼりこみで消えていない）ロボだけ
   const shown = (c?: Character | null) => (c && view.shown.some((x) => x.id === c.id) ? c : undefined);
-  const chosen = shown(pick) ?? shown(me?.char) ?? view.shown[0] ?? null;
+  // 部屋の中のロボ（me.char）は作り直したものなので、ガレージのロボを選んでおく
+  const mine = me ? view.shown.find((x) => x.id === me.char.id) : undefined;
+  const chosen = shown(pick) ?? mine ?? view.shown[0] ?? null;
+  const prep = useLoadout(chosen, hangar, box.arm, false);
 
   const enter = async () => {
     if (!session || !chosen) return;
     setBusy(true);
     setErr('');
     try {
-      // 持たせているアイテムも持って入る（部屋の中のロボ（me.char）は、もう持っている）
-      const r = await session.join(chosen === me?.char ? chosen : box.arm(chosen));
+      // 選んだ戦い方で入る（アイテムは持たせて、合体は相手もいっしょに送る。数字は、受け取った画面が作り直す）
+      const l = prep.loadout;
+      const base = l.mode === 'item' ? box.arm(chosen) : chosen;
+      const r = await session.join(withPartner(base, l.mode === 'fusion' ? prep.partner : undefined));
       if (r === 'full') setErr('いま、ほかの二人が 部屋を使っています。');
       setChoosing(false);
     } catch {
@@ -197,8 +212,9 @@ export function Room({
                         </button>
                       ))}
                     </div>
+                    {chosen && <BattlePrep sel={chosen} garage={garage} box={box} prep={prep} story={false} />}
                     <button className="btn primary big" disabled={busy || !chosen} onClick={enter}>
-                      {joined ? `${chosen?.spec.name} に かえる` : `${chosen?.spec.name} で 部屋に入る`}
+                      {joined ? `${prep.fighter?.spec.name} に かえる` : `${prep.fighter?.spec.name} で 部屋に入る`}
                     </button>
                   </>
                 )}

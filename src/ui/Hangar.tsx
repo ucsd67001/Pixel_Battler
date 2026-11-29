@@ -6,10 +6,13 @@ import { levelOf } from '../game/level';
 import { CharacterCard } from './CharacterCard';
 import { Showcase } from './StageView';
 import { useItemBox } from '../game/itemBox';
-import { ItemSlot } from './ItemSlot';
+import { BattlePrep, useLoadout } from './BattlePrep';
+import type { Loadout } from '../game/loadout';
 import { RosterTools, useRosterView } from './RobotRoster';
 
-// ガレージの画面。pick のときは「コンピュータと対戦」の、戦うロボを選ぶ画面として使う（消すボタンは出さない）
+// ガレージの画面。pick のときは「コンピュータと対戦」の、戦うロボを選ぶ画面として使う（消すボタンは出さない）。
+// 戦う前に「どうやって戦う？」（そのまま・アイテム・合体）を選ぶ（BattlePrep。2026-11-29）。
+// story のときは、合体の数字を、それぞれのレベルの数字で見せる
 export function Hangar({
   onFight,
   onBack,
@@ -17,13 +20,16 @@ export function Hangar({
   barTitle,
   note,
   backLabel = '◀ タイトル',
+  story = false,
 }: {
-  onFight: (c: Character) => void;
+  /** c：戦う姿（そのまま・アイテム・合体。story のときは、それぞれのレベルの数字）。loadout：選んだ選び方 */
+  onFight: (c: Character, loadout: Loadout) => void;
   onBack: () => void;
   pick?: boolean;
   barTitle?: string; // 上の帯の文字（ストーリーで使う）
   note?: string; // 上の説明（ストーリーで使う）
   backLabel?: string;
+  story?: boolean;
 }) {
   const garage = useGarage();
   const box = useItemBox();
@@ -33,6 +39,8 @@ export function Hangar({
   const [selSeed, setSelSeed] = useState<string | null>(null);
   const sel = view.shown.find((c) => c.seed === selSeed) ?? view.shown[0] ?? null;
   const setSel = (c: Character) => setSelSeed(c.seed);
+  const prep = useLoadout(sel, list, box.arm, story);
+  const fighter = prep.fighter;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -85,7 +93,13 @@ export function Hangar({
       ) : (
         <div className="split">
           <div className="split-stage">
-            {sel && <Showcase spec={sel.spec} item={sel.itemSeed ? box.find(sel.itemSeed)?.spec : undefined} className="stage" />}
+            {sel && fighter && (
+              <Showcase
+                spec={fighter.spec}
+                item={prep.loadout.mode === 'item' && sel.itemSeed ? box.find(sel.itemSeed)?.spec : undefined}
+                className="stage"
+              />
+            )}
             <div className="roster-dock">
               <RosterTools view={view} total={list.length} />
               {/* key：並べかえ・しぼりこみを変えたら、列を左はしにもどす */}
@@ -111,10 +125,10 @@ export function Hangar({
           {sel && (
             <div className="split-info">
               <CharacterCard c={sel} />
-              <ItemSlot c={sel} garage={garage} box={box} />
+              <BattlePrep sel={sel} garage={garage} box={box} prep={prep} story={story} />
               <div className="actions">
-                <button className="btn primary big" onClick={() => onFight(box.arm(sel))}>
-                  {pick ? `${sel.spec.name} で戦う！` : 'バトルへ！'}
+                <button className="btn primary big" disabled={!fighter} onClick={() => fighter && onFight(fighter, prep.loadout)}>
+                  {pick ? `${fighter?.spec.name ?? sel.spec.name} で戦う！` : 'バトルへ！'}
                 </button>
                 {!pick && (
                   <button className="btn ghost danger" disabled={busy} onClick={() => remove(sel)}>

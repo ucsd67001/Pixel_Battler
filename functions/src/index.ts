@@ -388,8 +388,15 @@ export const api = onRequest(
       try {
         const mode = body?.mode;
         const hash = String(body?.hash ?? '');
-        if (!isMode(mode) || !isHash(hash)) {
+        // 合体したロボのときは、合体の相手の写真の印（2026-11-29。docs/FUSION.md）
+        const partner = body?.partner == null ? '' : String(body.partner);
+        if (!isMode(mode) || !isHash(hash) || (partner && (!isHash(partner) || partner === hash))) {
           res.status(400).json({ error: 'bad battle' });
+          return;
+        }
+        // 合体の相手も、その人のガレージにいるロボか（いなければ、そのバトルは数えない）
+        if (partner && !(await robots(user.uid).doc(partner).get()).exists) {
+          res.json({ ticket: null });
           return;
         }
         const now = Date.now();
@@ -414,7 +421,8 @@ export const api = onRequest(
             : 0;
         const ok =
           b && b.id === bid && Array.isArray(b.p) && b.p.length === 2 && b.p.includes(user.uid) && b.p[0] !== b.p[1] &&
-          b.chars?.[user.uid]?.seed === hash && now - Number(b.at) < 60_000 && now - oppSeen < ROOM_STALE_MS;
+          b.chars?.[user.uid]?.seed === hash && String(b.chars?.[user.uid]?.partner?.seed ?? '') === partner &&
+          now - Number(b.at) < 60_000 && now - oppSeen < ROOM_STALE_MS;
         if (!ok) {
           res.json({ ticket: null });
           return;

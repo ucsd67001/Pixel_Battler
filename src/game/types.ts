@@ -2,6 +2,7 @@
 
 import type { BattleRecord } from './record';
 import type { Item } from './items';
+import type { FusionInfo } from './fusion';
 
 export const FORMS = ['humanoid', 'beast', 'floater'] as const;
 // 属性（2026-11-23 から6種類）：火・水・地・風の4すくみと、光・夜。
@@ -110,6 +111,8 @@ export interface Character {
   itemSeed?: string;
   // バトルで持っているアイテム（withItem で付く。src/game/items.ts）。HP・こうげき・ぼうぎょの分は、stats に入っている
   item?: Item;
+  // 合体したロボ（withFusion で付く。src/game/fusion.ts。バトルのあいだだけで、ガレージにはしまわない）。数字の増えた分は stats に入っている
+  fusion?: FusionInfo;
   // ストーリーのバトルで、そのレベルの数字にしてあるロボ（atLevel で付く）。バトルの計算が、SP のたまり方とぼうぎょの効き方を合わせるのに使う
   fightLevel?: number;
 }

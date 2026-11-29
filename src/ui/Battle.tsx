@@ -8,6 +8,7 @@ import {
 } from '../game/battle';
 import { ELEMENT_INFO, SKILL_TABLE } from '../game/data';
 import { ITEM_TABLE, itemEffectText } from '../game/items';
+import { STAR_LABEL } from '../game/fusion';
 import type { Stage } from '../three/stage';
 import { StageView } from './StageView';
 import { Term } from './Term';
@@ -68,6 +69,20 @@ function Gauge({ value, max, kind }: { value: number; max: number; kind: 'hp' | 
   );
 }
 
+/** 合体したロボの、HUD のふきだし（だれとだれの合体か・相性・増えた数字。2026-11-29。docs/FUSION.md の段階4） */
+function fusionTip(c: Character) {
+  const f = c.fusion!;
+  const g = f.gain;
+  return {
+    title: c.spec.title,
+    body: [
+      `相性 ${'★'.repeat(f.stars)}（${STAR_LABEL[f.stars]}）`,
+      ...f.notes,
+      `HP +${g.hp}・SP +${g.sp}・こうげき +${g.atk}・ぼうぎょ +${g.def}`,
+    ].join(' ／ '),
+  };
+}
+
 function SidePanel({ c, h, side }: { c: Character; h: SideHud; side: Side }) {
   const el = ELEMENT_INFO[c.spec.element];
   return (
@@ -111,6 +126,11 @@ function SidePanel({ c, h, side }: { c: Character; h: SideHud; side: Side }) {
         <span className="hud-num small">{h.gauge >= MAX_GAUGE ? 'MAX' : `${h.gauge}%`}</span>
       </div>
       <div className="hud-status">
+        {c.fusion && (
+          <Term tip={fusionTip(c)} mark={false} className="st fusion">
+            合体 {'★'.repeat(c.fusion.stars)}
+          </Term>
+        )}
         {c.item && (
           <Term
             tip={{ title: `${c.item.spec.name}（${ITEM_TABLE[c.item.spec.kind].label}・ランク${c.item.rank}）`, body: `持ち味：${itemEffectText(c.item)}` }}
@@ -183,9 +203,8 @@ export function Battle({
   const stage = useRef<Stage | null>(null);
   const [hud, setHud] = useState<[SideHud, SideHud]>(() => [snap(st, 0), snap(st, 1)]);
   const [phase, setPhase] = useState<'intro' | 'command' | 'busy' | 'over'>('intro');
-  const [msg, setMsg] = useState(() =>
-    intro ?? (enemy.source === 'rival' ? `だれかのロボ「${enemy.spec.name}」が あらわれた！` : ''),
-  );
+  const firstMsg = intro ?? (enemy.source === 'rival' ? `だれかのロボ「${enemy.spec.name}」が あらわれた！` : '');
+  const [msg, setMsg] = useState(firstMsg);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [splash, setSplash] = useState<string | null>(null);
@@ -360,8 +379,21 @@ export function Battle({
 
   const run = async () => {
     const s = stage.current!;
-    await s.intro();
+    // 合体しているロボは、初めに合体の演出（2026-11-29。docs/FUSION.md の段階5）
+    let fused = false;
+    await s.intro((side, phase) => {
+      const f = chars[side].fusion;
+      if (!alive.current || !f) return;
+      fused = true;
+      if (phase === 'start') setMsg(`${f.from.base.name} と ${f.from.partner.name} が 合体！`);
+      if (phase === 'flash') setSplash('合体！');
+      if (phase === 'done') {
+        setSplash(null);
+        setMsg(`合体ロボ「${chars[side].spec.name}」の 登場！`);
+      }
+    });
     if (!alive.current) return;
+    if (fused) setMsg(firstMsg); // ボスの一言などを、もう一度出す
     if (intro) await s.wait(1.6); // ボスの一言を読めるように、少し待つ
     setSplash('READY');
     sfx('ready');
@@ -468,7 +500,7 @@ export function Battle({
         onReady={(s) => {
           stage.current = s;
           s.speed = speedRef.current;
-          s.setFighters(player.spec, enemy.spec, player.item?.spec, enemy.item?.spec);
+          s.setFighters(player.spec, enemy.spec, player.item?.spec, enemy.item?.spec, [player.fusion?.from, enemy.fusion?.from]);
           run().catch((e) => {
             if (alive.current) console.error(e);
           });

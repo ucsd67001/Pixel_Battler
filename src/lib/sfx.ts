@@ -14,12 +14,12 @@ export type SfxName =
   | 'swing' | 'hit' | 'crit' | 'guard' | 'shot' | 'orb' | 'magic'
   | 'skill' | 'heal' | 'buff' | 'debuff' | 'counter' | 'cutin' | 'gauge'
   | 'charge' | 'beam' | 'slash' | 'boom' | 'ko' | 'win' | 'lose'
-  | 'ultboom' | 'whoosh' | 'draw';
+  | 'ultboom' | 'whoosh' | 'draw' | 'fuse' | 'fused';
 
 export const SFX_NAMES: SfxName[] = [
   'click', 'select', 'scan', 'reveal', 'ready', 'fight', 'land', 'swing', 'hit', 'crit', 'guard', 'shot', 'orb', 'magic',
   'skill', 'heal', 'buff', 'debuff', 'counter', 'cutin', 'gauge', 'charge', 'beam', 'slash', 'boom', 'ko', 'win',
-  'lose', 'ultboom', 'whoosh', 'draw',
+  'lose', 'ultboom', 'whoosh', 'draw', 'fuse', 'fused',
 ];
 
 const MUTE_KEY = 'pixelbattler.muted';
@@ -565,6 +565,20 @@ const SOUNDS: Record<SfxName, (b: Bus) => void> = {
   },
   // 必殺ゲージがたまった：トゥルルルーン
   gauge: (b) => rise(b, { base: C * 4, steps: 10, step: 0.035, vol: 0.06, rev: 0.6, end: 1.1 }),
+  // 合体（2026-11-29）：2体が回りながら近づく。うずをまく音が、左右から真ん中へせり上がる
+  fuse: (b) => {
+    riser(b, { dur: 1.2, vol: 0.2, f: C });
+    noise(b, { dur: 1.2, vol: 0.18, type: 'bandpass', f: 300, to: 5000, q: 1.2, attack: 0.6, pan: -0.7, panTo: 0.2, rev: 0.4 });
+    noise(b, { dur: 1.2, vol: 0.18, type: 'bandpass', f: 400, to: 6000, q: 1.2, attack: 0.6, pan: 0.7, panTo: -0.2, rev: 0.4 });
+    rise(b, { base: C * 2, steps: 12, step: 0.08, vol: 0.05, rev: 0.6, end: 0.4 });
+  },
+  // 合体した！：ドーン＋明るい和音がひらく＋キラキラ
+  fused: (b) => {
+    kick(b, { f: 150, to: 36, dur: 1.0, vol: 0.85 });
+    noise(b, { dur: 0.7, vol: 0.3, f: 4000, to: 200, rev: 0.5, warm: true });
+    pad(b, { freqs: [C * 2, C * 3, C * 4, C * 5, C * 6], dur: 2.2, vol: 0.24, attack: 0.02, cut: 6000, cutTo: 900, rev: 0.8 });
+    sparkle(b, { base: C * 8, count: 14, spread: 1.0, vol: 0.05, at: 0.03 });
+  },
   // ためる：地ひびき＋せり上がる音＋最後にトゥルルルーン
   charge: (b) => {
     tone(b, { f: 41, dur: 1.6, vol: 0.4, attack: 0.5 });

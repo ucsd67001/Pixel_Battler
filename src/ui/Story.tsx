@@ -14,6 +14,7 @@ import {
 import { FIRST_PERSON_CHAPTER } from '../game/thinkers';
 import type { BgmName } from '../lib/sfx';
 import { atLevel, BOSS_EXP_RATE, EXP_PER_WIN, levelOf } from '../game/level';
+import { buildFighter, type Loadout } from '../game/loadout';
 import { ELEMENT_INFO, strongAgainst } from '../game/data';
 import { Showcase } from './StageView';
 import { Battle } from './Battle';
@@ -178,6 +179,7 @@ export function StoryBattle({
   no,
   slot,
   seed,
+  loadout,
   onNext,
   onPick,
   onChapter,
@@ -186,6 +188,7 @@ export function StoryBattle({
   no: number;
   slot: number;
   seed: string; // 戦うロボ（ガレージの写真の印）
+  loadout: Loadout; // そのまま・アイテム・合体（合体の相手も、それぞれのレベルの数字で加わる）
   onNext: (slot: number, seed: string) => void; // 同じロボで、次の敵（または同じ敵にもう一度）
   onPick: (slot: number) => void; // ロボを選び直して、その敵と戦う
   onChapter: (no: number) => void;
@@ -201,9 +204,9 @@ export function StoryBattle({
     const enemy = atLevel(enemyAt(no, slot)!, chapterLevel(no));
     const line = chapterOf(no)!.lines[slot];
     const intro = line ? `${enemy.spec.name}「${line}」` : undefined;
-    // 持たせているアイテムも、ここで持たせる（レベルとアイテムは、どちらを先にかけても同じ）
-    setFight({ player: box.arm(atLevel(base, levelOf(base))), enemy, intro });
-  }, [base, box, fight, no, slot]);
+    // 選んだ戦い方（そのまま・アイテム・合体）の姿にする。2体とも、それぞれのレベルの数字（buildFighter の story）
+    setFight({ player: buildFighter(base, loadout, garage.list, box.arm, true), enemy, intro });
+  }, [base, box, fight, no, slot, loadout, garage.list]);
 
   // ガレージを読み終えるまでと、戦う姿を決めるまでは「読みこんでいます」（「見つかりません」が一瞬出ないように）
   if (!garage.ready || !box.ready || (base && !fight)) return <div className="screen"><div className="empty">読みこんでいます…</div></div>;

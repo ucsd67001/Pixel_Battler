@@ -254,14 +254,15 @@ const cloudNow = () => CLOUD && !!firestore() && !!currentUser();
 
 /**
  * バトルを始めるときに呼ぶ。自分のガレージのロボで戦うときだけ、整理券をもらう。
- * battle＝ふたりで対戦のバトルの番号。もらえなかったとき（つながらないなど）は null（そのバトルは数えない）
+ * battle＝ふたりで対戦のバトルの番号。もらえなかったとき（つながらないなど）は null（そのバトルは数えない）。
+ * 合体したロボのときは、合体の相手の写真の印も送る（サーバーが、相手もその人のガレージにいるかを確かめる。2026-11-29）
  */
 export async function startRecord(mode: RecordMode, c: Character, battle?: string): Promise<BattleTicket | null> {
   if (c.source !== 'ai' && c.source !== 'local') return null;
   const at = Date.now();
   if (!cloudNow()) return { id: null, mode, seed: c.seed, at };
   try {
-    const r = await postApi('/api/battle/start', { mode, hash: c.seed, battle }, { needLogin: true });
+    const r = await postApi('/api/battle/start', { mode, hash: c.seed, battle, partner: c.fusion?.partnerSeed }, { needLogin: true });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const id = (await r.json()).ticket;
     return typeof id === 'string' ? { id, mode, seed: c.seed, at } : null;

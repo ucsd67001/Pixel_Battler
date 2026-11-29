@@ -16,6 +16,7 @@ import { ChapterView, StoryBattle, StoryMap } from './ui/Story';
 import { BOSS_SLOT, chapterLevel, enemyAt } from './game/story';
 import { advantageText, ELEMENT_INFO } from './game/data';
 import type { NetBattle, RoomSession } from './net/room';
+import type { Loadout } from './game/loadout';
 
 const NAV_SCREENS: NavTarget[] = ['title', 'pick', 'story', 'room', 'create', 'hangar', 'items', 'mypage', 'ranking', 'about'];
 
@@ -37,7 +38,7 @@ type Screen =
   | { name: 'story' } // ストーリー：章の一覧
   | { name: 'chapter'; no: number } // 章の5体
   | { name: 'storypick'; no: number; slot: number } // 戦うロボを選ぶ
-  | { name: 'storybattle'; no: number; slot: number; seed: string; key: number };
+  | { name: 'storybattle'; no: number; slot: number; seed: string; loadout: Loadout; key: number }; // loadout：そのまま・アイテム・合体
 
 export function App() {
   // あそびかたのページは、URL の #about でも開ける（友達やおうちの人に、そのページを教えられるように）
@@ -201,7 +202,8 @@ export function App() {
           }
           backLabel="◀ 章の画面"
           onBack={() => setScreen({ name: 'chapter', no })}
-          onFight={(c) => setScreen({ name: 'storybattle', no, slot, seed: c.seed, key: Date.now() })}
+          story
+          onFight={(c, loadout) => setScreen({ name: 'storybattle', no, slot, seed: c.seed, loadout, key: Date.now() })}
         />
       );
     }
@@ -212,7 +214,8 @@ export function App() {
           no={screen.no}
           slot={screen.slot}
           seed={screen.seed}
-          onNext={(slot, seed) => setScreen({ name: 'storybattle', no: screen.no, slot, seed, key: Date.now() })}
+          loadout={screen.loadout}
+          onNext={(slot, seed) => setScreen({ name: 'storybattle', no: screen.no, slot, seed, loadout: screen.loadout, key: Date.now() })}
           onPick={(slot) => setScreen({ name: 'storypick', no: screen.no, slot })}
           onChapter={(no) => setScreen({ name: 'chapter', no })}
           onMap={() => setScreen({ name: 'story' })}

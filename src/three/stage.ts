@@ -15,6 +15,10 @@ import type { ItemSpec } from '../game/items';
 import { buildRobot, posesOf, setPose, toPose, type Pose, type PoseName, type Robot } from './robot';
 
 export type Side = 0 | 1;
+/** 合体の演出に使う、合体する前の2体の見た目（2026-11-29。docs/FUSION.md の段階5） */
+export type FusionLook = { base: CharacterSpec; partner: CharacterSpec };
+/** 合体の演出の進み（start＝光りはじめた・flash＝1つになった・done＝あらわれた） */
+export type FusePhase = 'start' | 'flash' | 'done';
 export type StageMode = 'battle' | 'showcase';
 type ImpactFn = (i: number) => void;
 
@@ -30,6 +34,7 @@ export class Stage {
   readonly tw = new Tweener();
   readonly fx: Effects;
   robots: (Robot | null)[] = [null, null];
+  private fusing: ({ base: Robot; partner: Robot } | null)[] = [null, null]; // 合体する前の2体（バトルの初めだけ）
   private guardFx: (THREE.Group | null)[] = [null, null];
   private down = [false, false];
   private clock = new THREE.Clock();
@@ -203,10 +208,25 @@ export class Stage {
     });
     this.robots = [null, null];
     this.down = [false, false];
+    this.clearFusing();
+  }
+  /** 合体する前の2体を片づける（only＝その側だけ） */
+  private clearFusing(only?: Side) {
+    this.fusing.forEach((f, i) => {
+      if (!f || (only !== undefined && only !== i)) return;
+      for (const r of [f.base, f.partner]) {
+        this.scene.remove(r.root);
+        r.dispose();
+      }
+      this.fusing[i] = null;
+    });
   }
 
-  /** バトルの二体を置く。itemA・itemB＝それぞれが持っているアイテム（2026-11-26） */
-  setFighters(a: CharacterSpec, b: CharacterSpec, itemA?: ItemSpec, itemB?: ItemSpec) {
+  /**
+   * バトルの二体を置く。itemA・itemB＝それぞれが持っているアイテム（2026-11-26）。
+   * fusions＝合体しているロボの、合体する前の2体（初めの intro で合体させる。2026-11-29）
+   */
+  setFighters(a: CharacterSpec, b: CharacterSpec, itemA?: ItemSpec, itemB?: ItemSpec, fusions: (FusionLook | undefined)[] = []) {
     this.clearRobots();
     const items = [itemA, itemB];
     [a, b].forEach((spec, i) => {
@@ -218,6 +238,18 @@ export class Stage {
       this.scene.add(r.root);
       this.robots[i] = r;
       this.rims[i].color.set(ELEMENT_INFO[spec.element].color);
+    });
+    fusions.forEach((f, i) => {
+      if (!f) return;
+      const make = (spec: CharacterSpec) => {
+        const r = buildRobot(spec);
+        r.root.rotation.y = ANGLED[i];
+        setPose(r, posesOf(r).idle);
+        r.root.visible = false;
+        this.scene.add(r.root);
+        return r;
+      };
+      this.fusing[i] = { base: make(f.base), partner: make(f.partner) };
     });
   }
 
@@ -433,23 +465,11 @@ export class Stage {
   }
 
   // ── バトルの演出 ──
-  async intro() {
+  /** onFuse＝合体の演出の進みを知らせる（画面の文を変えるため） */
+  async intro(onFuse?: (side: Side, phase: FusePhase) => void) {
     this.camPos.set(0, 5.5, 13);
     this.camLook.set(0, 1.4, 0);
-    const drop = async (i: Side) => {
-      const r = this.robots[i]!;
-      r.root.position.y = 6;
-      r.root.visible = true;
-      setPose(r, posesOf(r).cast);
-      await this.tw.add(0.4, (k) => (r.root.position.y = lerp(6, 0, k)), Ease.inQuad);
-      const c = this.color(i);
-      sfx('land');
-      this.fx.ring(this.feet(i), c, 2.4, 0.6);
-      this.fx.burst(this.feet(i), c, { count: 30, speed: 4, up: 1.2, size: 0.22, life: 0.6 });
-      this.shake(0.3);
-      await this.pose(i, 'guard', 0.12);
-      await this.pose(i, 'idle', 0.35, Ease.outBack);
-    };
+    const drop = (i: Side) => (this.fusing[i] ? this.fuseIn(i, onFuse) : this.dropIn(this.robots[i]!, this.color(i)));
     await Promise.all([
       this.camTo(this.basePos, this.baseLook, 1.8, Ease.inOutCubic),
       (async () => {
@@ -459,6 +479,96 @@ export class Stage {
         await drop(1);
       })(),
     ]);
+  }
+
+  /** 上から落ちてきて、着地する */
+  private async dropIn(r: Robot, c: string) {
+    r.root.position.y = 6;
+    r.root.visible = true;
+    setPose(r, posesOf(r).cast);
+    await this.tw.add(0.4, (k) => (r.root.position.y = lerp(6, 0, k)), Ease.inQuad);
+    const p = r.root.position;
+    const feet = new THREE.Vector3(p.x, 0.02, p.z);
+    sfx('land');
+    this.fx.ring(feet, c, 2.4, 0.6);
+    this.fx.burst(feet, c, { count: 30, speed: 4, up: 1.2, size: 0.22, life: 0.6 });
+    this.shake(0.3);
+    await toPose(this.tw, r, posesOf(r).guard, 0.12);
+    await toPose(this.tw, r, posesOf(r).idle, 0.35, Ease.outBack);
+  }
+
+  /**
+   * 合体の演出（2026-11-29。docs/FUSION.md の段階5）：合体する前の2体が落ちてきて、それぞれの属性の色で光り、
+   * 回りながら近づいて小さくなり、まぶしく光って1つになる → 合体したロボが大きくなってあらわれる
+   */
+  private async fuseIn(i: Side, onFuse?: (side: Side, phase: FusePhase) => void) {
+    const f = this.fusing[i]!;
+    const r = this.robots[i]!;
+    const x = this.homeX[i];
+    const pair = [f.base, f.partner];
+    const colors = pair.map((p) => ELEMENT_INFO[p.spec.element].color);
+    // ベースは外がわ、相手は内がわ（真ん中より）に落ちてくる
+    f.base.root.position.set(x - 0.8 * this.dir(i), 0, 0);
+    f.partner.root.position.set(x + 0.8 * this.dir(i), 0, 0);
+    await Promise.all([
+      this.dropIn(f.base, colors[0]),
+      (async () => {
+        await this.wait(0.15);
+        await this.dropIn(f.partner, colors[1]);
+      })(),
+    ]);
+    // はじめのカメラの動きが終わってから、合体するところへ寄る
+    await this.wait(0.45);
+    onFuse?.(i, 'start');
+    this.camTo(new THREE.Vector3(x * 0.55, 1.9, 6.4), new THREE.Vector3(x * 0.9, 1.15, 0), 0.9);
+    // それぞれの色で光をためる
+    sfx('fuse');
+    pair.forEach((p, j) => {
+      const at = p.root.position.clone();
+      this.fx.aura(() => new THREE.Vector3(at.x, 0.05, at.z), colors[j], 0.9, 70, 0.6);
+      toPose(this.tw, p, posesOf(p).cast, 0.3);
+    });
+    await this.tw.add(0.45, (k) => pair.forEach((p) => p.setFlash(k * 0.5)));
+    // 回りながら近づき、うき上がって小さくなる
+    this.fx.gather(() => new THREE.Vector3(x, 1.2, 0), r.spec.colors.accent, 0.8, 60);
+    const x0 = pair.map((p) => p.root.position.x);
+    const y0 = pair.map((p) => p.root.rotation.y);
+    await this.tw.add(
+      0.8,
+      (k) =>
+        pair.forEach((p, j) => {
+          p.root.position.x = lerp(x0[j], x, k);
+          p.root.position.y = 0.7 * k;
+          p.root.rotation.y = y0[j] + k * Math.PI * 4 * (j === 0 ? 1 : -1);
+          p.root.scale.setScalar(Math.max(0.05, 1 - 0.9 * k));
+          p.setFlash(0.5 + k * 0.5);
+        }),
+      Ease.inQuad,
+    );
+    // まぶしく光って1つに
+    pair.forEach((p) => (p.root.visible = false));
+    const mid = new THREE.Vector3(x, 1.1, 0);
+    const c = this.color(i);
+    sfx('fused');
+    this.fx.sphere(mid, '#ffffff', 2.2, 0.55);
+    this.fx.ring(new THREE.Vector3(x, 0.03, 0), c, 3.0, 0.8);
+    this.fx.ring(mid, r.spec.colors.accent, 2.2, 0.6, false);
+    this.fx.burst(mid, c, { count: 70, speed: 6, size: 0.24, life: 0.8 });
+    this.fx.burst(mid, r.spec.colors.accent, { count: 40, speed: 4, size: 0.18, life: 0.9 });
+    this.shake(0.5);
+    onFuse?.(i, 'flash');
+    // 合体したロボが、大きくなってあらわれる
+    r.root.position.set(x, 0, 0);
+    r.root.scale.setScalar(0.01);
+    r.root.visible = true;
+    setPose(r, posesOf(r).cast);
+    await this.tw.add(0.5, (k) => r.root.scale.setScalar(Math.max(0.01, k)), Ease.outBack);
+    this.fx.aura(() => this.feet(i), c, 1.2, 60, 0.7);
+    await this.pose(i, 'victory', 0.4, Ease.outBack);
+    onFuse?.(i, 'done');
+    await this.wait(0.6);
+    await Promise.all([this.pose(i, 'idle', 0.4), this.camHome(0.6)]);
+    this.clearFusing(i);
   }
 
   /**

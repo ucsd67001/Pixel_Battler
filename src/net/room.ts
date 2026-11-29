@@ -8,6 +8,8 @@
 //     Google でログインした人ならだれでも使える。ほかの人の分は書きかえられない（firestore.rules）
 //   ・知らない人とも会うので、出すのはロボの名前だけ（Google の名前は出さない）。写真（thumb）は部屋に送らない
 //   ・持たせているアイテムも送る（設計図と写真の印だけ。アイテムの写真と、写っていたもの（motif）は送らない。2026-11-26）
+//   ・合体するときは、合体の相手のロボも、ロボの中（char.partner）に入れて送る（2026-11-29。docs/FUSION.md）。
+//     受け取った画面は、2体を作り直してから合体させる（fairChar）。合体した数字や名前は送らない（書きかえて入ってこられないように）
 //   ・手元で試すときは、URL に ?localroom を付けると、同じブラウザの二つのタブで話す（開発中だけ）
 
 import type { ActionType } from '../game/battle';
@@ -15,6 +17,7 @@ import { withoutGrowth } from '../game/level';
 import { sanitizeSpec } from '../game/spec';
 import { buildCharacter } from '../game/stats';
 import { buildItem, gearOf, sanitizeItemSpec, withItem, type Item } from '../game/items';
+import { canFuse, withFusion } from '../game/fusion';
 import type { Character } from '../game/types';
 import { currentUser, firestore } from '../lib/firebase';
 import {
@@ -68,10 +71,18 @@ function normalize(raw: RawRoom, now = Date.now()): RoomState {
   return { players, battle: raw.battle ?? null };
 }
 
+/** 部屋に送るロボ。合体するときは、合体の相手（partner）も入れる（そのときは、アイテムは送らない） */
+export type RoomChar = Character & { partner?: Character };
+
+/** 部屋に入るときのロボ：合体するなら、ベースのロボに相手を入れる */
+export const withPartner = (base: Character, partner?: Character): RoomChar => (partner ? { ...base, partner } : base);
+
 // 部屋に送るロボ：写真（thumb）を外す（知らない人に、家族の写真を見せないため）
-export function publicChar(c: Character): Character {
+export function publicChar(c: RoomChar): RoomChar {
   // ふたりで対戦は、レベルを使わない（どちらも Lv1 の数字で戦う。2026-11-23）
-  const { thumb: _thumb, item, ...rest } = withoutGrowth(c);
+  const { thumb: _thumb, item, partner, fusion: _fusion, ...rest } = withoutGrowth(c) as RoomChar;
+  // 合体の相手も、同じように写真を外す（相手のアイテムは使わない）
+  if (partner) return { ...rest, partner: publicChar({ ...partner, item: undefined, partner: undefined }) };
   if (!item) return rest;
   // アイテムは、強さを決める写真の印と設計図だけ。写真と、写っていたもの（motif）は外す
   const { thumb: _it, ...it } = item;
@@ -84,10 +95,19 @@ export function publicChar(c: Character): Character {
  * 設計図を整え（sanitizeSpec）、数字は設計図と写真の印から出し直す（ガレージのロボと同じ計算なので、ふつうのロボは同じ数字になる）。
  * 二台とも、自分のロボも相手のロボもこれで作るので、二台の計算はそろう
  */
-export function fairChar(raw: Character): Character {
+export function fairChar(raw: RoomChar): Character {
+  const c = plainChar(raw);
+  // 合体するときは、相手も作り直してから合体させる（アイテムは使わない）
+  const p = raw?.partner && typeof raw.partner === 'object' ? plainChar(raw.partner) : undefined;
+  if (p && canFuse(c, p)) return withFusion(c, p);
+  return withItem(c, fairItem(raw?.item));
+}
+
+/** 設計図と写真の印から、ロボを作り直す（アイテムも合体もなし） */
+function plainChar(raw: Character): Character {
   const seed = String(raw?.seed ?? '').slice(0, 80) || 'room';
   const c = buildCharacter(sanitizeSpec(raw?.spec), seed, raw?.source === 'local' ? 'local' : 'ai');
-  return withItem({ ...c, id: String(raw?.id ?? seed).slice(0, 80), createdAt: 0 }, fairItem(raw?.item));
+  return { ...c, id: String(raw?.id ?? seed).slice(0, 80), createdAt: 0 };
 }
 
 /** 部屋に書かれたアイテムも、設計図を整え、強さ（総合力・ランク）は写真の印から出し直す。特別な写真のしるしは受け取らない */
@@ -99,12 +119,15 @@ function fairItem(raw: Item | undefined): Item | undefined {
   return { ...it, id: `item-${seed.slice(0, 12)}`, createdAt: 0 };
 }
 
-/** 先に動けるか（「先手」の特性か、じゅうを持っている） */
-const goesFirst = (c: Character) => c.spec.trait === 'first' || gearOf(fairChar(c)).first;
+/** 先に動けるか（「先手」の特性か、じゅうを持っている。合体したときの特性は、相手のもの） */
+const goesFirst = (c: RoomChar) => {
+  const f = fairChar(c);
+  return f.spec.trait === 'first' || gearOf(f).first;
+};
 
-function joinRoom(raw: RawRoom, me: string, full: Character): RawRoom | 'full' {
+function joinRoom(raw: RawRoom, me: string, full: RoomChar): RawRoom | 'full' {
   const char = publicChar(full);
-  const name = char.spec.name; // 出す名前は、ロボの名前だけ
+  const name = fairChar(char).spec.name; // 出す名前は、ロボの名前だけ（合体するときは、合体した名前）
   const now = Date.now();
   const st = normalize(raw, now);
   if (st.players.filter((p) => p.uid !== me).length >= 2) return 'full';
