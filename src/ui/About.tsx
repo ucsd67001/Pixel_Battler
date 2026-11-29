@@ -10,6 +10,8 @@ import { CHAPTERS } from '../game/story';
 import { CHAPTER_SIZE } from '../game/progress';
 import { CPU_CHARACTER } from '../game/cpu';
 import type { Element } from '../game/types';
+import { ITEM_KINDS, ITEM_TABLE } from '../game/items';
+import { STAR_LABEL, type Stars } from '../game/fusion';
 import { Showcase } from './StageView';
 
 function El({ e }: { e: Element }) {
@@ -46,8 +48,16 @@ const MODES = [
     body: `章ごとに${CHAPTER_SIZE}体の敵と連続で戦う。${CHAPTER_SIZE}体目はボス。勝つと経験値がたまって、ロボのレベルが上がる。10章からは、むかしの「考える人たち」の考えから生まれたロボが相手。`,
   },
   { name: 'ふたりで対戦', body: '2台のスマホやパソコンで、友達や家族と対戦する。あいてに見えるのは、ロボの名前と姿だけ。' },
-  { name: 'ガレージ', body: '作ったロボが、ここにならぶ。ロボの強さや技を見たり、いらないロボを消したりできる。' },
+  { name: 'ガレージ', body: '作ったロボが、ここにならぶ。ロボの強さや技を見たり、アイテムを持たせたり、いらないロボを消したりできる。' },
 ];
+
+// 戦う前の「どうやって戦う？」（そのまま・アイテム・合体。2026-11-29。docs/FUSION.md・docs/ITEMS.md）
+const LOADOUTS = [
+  { name: 'そのまま', body: '選んだロボだけで戦う。' },
+  { name: 'アイテム', body: '持たせている武器か防具で戦う。アイテムは、ロボと同じように「写真から作る」で、写真から作れる。ロボ1体に一つだけ持てる。' },
+  { name: '合体', body: 'ガレージの別のロボと、そのバトルのあいだだけ合体する。ロボが2体いるとできる。' },
+];
+const STARS: Stars[] = [5, 4, 3, 2, 1];
 
 export function About({ onBack }: { onBack: () => void }) {
   const ring = cycle('tide');
@@ -119,6 +129,51 @@ export function About({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           <p className="page-note">{GLOSSARY.round.body}</p>
+        </Section>
+
+        <Section title="どうやって戦う？" en="ITEMS & FUSION">
+          <p>ロボを選んだら、戦う前に、3つの戦い方から一つ選びます。アイテムと合体は、どちらか一つだけ。</p>
+          <div className="about-cards">
+            {LOADOUTS.map((m) => (
+              <div key={m.name} className="about-card">
+                <b>{m.name}</b>
+                <span>{m.body}</span>
+              </div>
+            ))}
+          </div>
+
+          <h3 className="about-sub">アイテムの種類</h3>
+          <ul className="about-list">
+            {ITEM_KINDS.map((k) => (
+              <li key={k}>
+                <b>{ITEM_TABLE[k].label}</b>（{ITEM_TABLE[k].group === 'weapon' ? '武器' : '防具'}）：{ITEM_TABLE[k].effect}
+              </li>
+            ))}
+          </ul>
+
+          <h3 className="about-sub">合体すると</h3>
+          <ul className="about-list">
+            <li>HP・SP・こうげき・ぼうぎょが増える。相手のロボの数字の一部が、ベース（はじめに選んだロボ）に加わる</li>
+            <li>必殺技は「合体必殺技」に、特性は相手のロボのものに変わる。スキルと属性は、ベースのまま</li>
+            <li>見た目は、ベースの体に、相手の頭・せなか・色が入る。名前は、2体の名前をつなげた名前になる</li>
+            <li>バトルの初めに、2体が光って1つになる</li>
+            <li>相手のロボは なくならない。何度でも、どの組み合わせでも合体できる</li>
+            <li>ストーリーモードでは、2体とも、それぞれのレベルの強さで合体する。経験値と戦績は、ベースのロボにつく</li>
+          </ul>
+
+          <h3 className="about-sub">相性（★）</h3>
+          <p>{GLOSSARY.fusionStars.body}</p>
+          <ul className="about-list about-stars">
+            {STARS.map((n) => (
+              <li key={n}>
+                <span className="about-star-on">{'★'.repeat(n)}</span>
+                <span className="about-star-off">{'★'.repeat(5 - n)}</span> {STAR_LABEL[n]}
+              </li>
+            ))}
+          </ul>
+          <p className="page-note">
+            ★が多いほど、数字が大きく増えます。同じ属性どうしは、力がまとまりやすい。光と夜は、反発しやすい。どの数字がよく増えるかは、2体の形（人型・けもの型・空中型）の組み合わせで変わります。いろいろな組み合わせを ためしてみよう！
+          </p>
         </Section>
 
         <Section title="属性の相性" en="ELEMENTS">
