@@ -8,6 +8,7 @@
 //   ?showroom&item=sword … ならべたロボ全員に、そのアイテムを持たせる（&size=large・&deco=gem も使える）
 //   ?showroom&battle=1&item=staff … アイテムを持たせて、バトルする（&foeitem=gun で、敵にも持たせる。&foe=9 で敵のロボをえらぶ）
 //   ?showroom&only=0,8&fuse=9 … ならべたロボ全員に、9番のロボを合体させる（&battle=0&fuse=9 で、合体してバトル。&foefuse=2 で、敵も合体。2026-11-29。docs/FUSION.md）
+//   ?showroom&og … X などでシェアしたときのタイトルの画像（1200×630）。scripts/make-icons.mjs が、この画面を撮って public/og.png にする（2026-11-29）
 
 import type { Character, CharacterSpec } from '../game/types';
 import { buildItem, ITEM_DECOS, ITEM_KINDS, ITEM_SIZES, isItemKind, withItem, type ItemKind, type ItemSpec } from '../game/items';
@@ -91,8 +92,54 @@ const itemOf = (kind: ItemKind, q: URLSearchParams): ItemSpec => {
   };
 };
 
+/** シェアしたときのタイトルの画像（1200×630）。ロゴと、向かい合う2体のロボ */
+function OgImage() {
+  return (
+    <div style={{ position: 'fixed', left: 0, top: 0, width: 1200, height: 630, overflow: 'hidden', background: '#060a16' }}>
+      <style>{'.mute-btn{display:none!important}'}</style>
+      <StageView
+        mode="battle"
+        className="stage"
+        onReady={(s) => {
+          s.setFighters(SPECS[0], SPECS[5]);
+          s.robots.forEach((r, i) => {
+            if (!r) return;
+            r.root.visible = true;
+            setPose(r, posesOf(r)[i === 0 ? 'slash' : 'guard'] ?? posesOf(r).idle);
+          });
+        }}
+      />
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '34px 0 30px' }}>
+        <div className="logo">
+          <span className="logo-main" style={{ fontSize: 112, animation: 'none' }}>
+            PIXEL BATTLER
+          </span>
+          <span className="logo-ja" style={{ fontSize: 26 }}>
+            ピクセル・バトラー
+          </span>
+        </div>
+        <div
+          style={{
+            padding: '12px 34px',
+            border: '2px solid rgba(62, 240, 255, 0.7)',
+            background: 'rgba(6, 10, 22, 0.72)',
+            color: '#fff',
+            fontWeight: 900,
+            fontSize: 34,
+            letterSpacing: '0.12em',
+            boxShadow: '0 0 24px rgba(62, 240, 255, 0.45), inset 0 0 18px rgba(255, 61, 240, 0.25)',
+          }}
+        >
+          写真が、自分だけのロボになる！
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Showroom() {
   const q = new URLSearchParams(location.search);
+  if (q.has('og')) return <OgImage />;
   // &fuse=9 … 9番のロボを相手にして合体させる（ベースと相手は、別の写真の印にする）
   const partnerSpec = q.has('fuse') ? SPECS[Number(q.get('fuse'))] : undefined;
   const fuse = (c: Character): Character =>

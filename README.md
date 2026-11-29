@@ -78,7 +78,7 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:s
 | `src/game/` | ゲームの決まり（画面と切り離した計算）。`battle.ts`＝バトル、`stats.ts`＝数値、`data.ts`＝スキル・特性・属性の表、`level.ts`＝レベルと経験値、`story.ts`＝章の中身、`progress.ts`＝ストーリーの進み具合（サーバーも使う）、`minions.ts`＝手下36体、`thinkers.ts`＝10章から先の人物、`cpu.ts`＝コンピュータの敵と考え方、`garage.ts`＝ガレージ（と戦績の読み書き）、`record.ts`＝戦績の決まり、`profile.ts`＝ニックネームの決まり、`ranking.ts`＝ランキングの並べ方、`items.ts`＝アイテム（武器と防具）の種類・持ち味・強さ（どれもサーバーも使う）、`itemBox.ts`＝アイテムの置き場 |
 | `src/three/` | 3D。`robot.ts`＝部品を組むロボとポーズ、`stage.ts`＝バトル場と演出、`effects.ts`＝光・ビーム・斬撃 |
 | `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`） |
-| `scripts/` | `sim.ts`＝釣り合いの確かめ（`npm run sim`）、`tune-minions.ts`＝手下の強さ合わせ（`npm run tune:minions`）、`battle-lib.ts`＝その二つの共通の部品、`check-kanji.mjs`＝習わない漢字の点検 |
+| `scripts/` | `sim.ts`＝釣り合いの確かめ（`npm run sim`）、`tune-minions.ts`＝手下の強さ合わせ（`npm run tune:minions`）、`battle-lib.ts`＝その二つの共通の部品、`check-kanji.mjs`＝習わない漢字の点検、`make-icons.mjs`＝ファビコンの PNG とシェアの画像（`public/og.png`）を作る（`npm run icons`。`npm run dev` を起こしてから） |
 
 ### 決めたこと
 

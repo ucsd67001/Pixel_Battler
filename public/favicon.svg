@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- ピクセル・バトラーのアイコン：とがった装甲の頭・うしろへのびるV字のつの・細く光る目（2026-11-29） -->
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ef0ff"/>
+      <stop offset="1" stop-color="#ff3df0"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.45" r="0.7">
+      <stop offset="0" stop-color="#1d2a6a"/>
+      <stop offset="0.55" stop-color="#0b1130"/>
+      <stop offset="1" stop-color="#05070f"/>
+    </radialGradient>
+    <linearGradient id="armor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#cfd8ec"/>
+      <stop offset="1" stop-color="#8f9bbd"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff2b0"/>
+      <stop offset="1" stop-color="#ffb52e"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="url(#edge)" stroke-width="3.5"/>
+
+  <!-- うしろへのびるV字のつの -->
+  <path d="M32 27 L9 10 L12 7.5 L32 19 L52 7.5 L55 10 Z" fill="url(#horn)"/>
+  <!-- 頭（とがった装甲） -->
+  <path d="M32 13 L45 20 L50 33 L45 49 L32 57 L19 49 L14 33 L19 20 Z" fill="url(#armor)"/>
+  <!-- 右半分を少し暗くして、立体に見せる -->
+  <path d="M32 13 L45 20 L50 33 L45 49 L32 57 Z" fill="#1a2348" opacity="0.22"/>
+  <!-- まん中のすじ -->
+  <path d="M32 13 L34.5 21 L32 29 L29.5 21 Z" fill="#ff3df0"/>
+  <!-- 顔（暗いマスク） -->
+  <path d="M18 33 L46 33 L43 45 L32 51 L21 45 Z" fill="#0a0f24"/>
+  <!-- 細く光る目（光のにじみ＋しん） -->
+  <g filter="url(#glow)" fill="#3ef0ff">
+    <path d="M20 35 L30 38.5 L29 41 L21 38 Z"/>
+    <path d="M44 35 L34 38.5 L35 41 L43 38 Z"/>
+  </g>
+  <path d="M20 35 L30 38.5 L29 41 L21 38 Z" fill="#b8fbff"/>
+  <path d="M44 35 L34 38.5 L35 41 L43 38 Z" fill="#b8fbff"/>
+  <!-- 口の空気の通り道（3本のすじ） -->
+  <g fill="#5b678c">
+    <rect x="28.5" y="45" width="1.6" height="4" rx="0.5"/>
+    <rect x="31.2" y="45.5" width="1.6" height="4" rx="0.5"/>
+    <rect x="33.9" y="45" width="1.6" height="4" rx="0.5"/>
+  </g>
+</svg>
