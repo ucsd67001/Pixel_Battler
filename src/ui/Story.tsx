@@ -118,8 +118,8 @@ export function ChapterView({
         <button className="btn ghost small" onClick={onBack}>
           ◀ 章の一覧
         </button>
-        <span className="bar-title">
-          {no}章 {ch.title}
+        <span className="bar-title chapter-bar-title">
+          <span className="chapter-bar-no">{no}章</span> {ch.title}
         </span>
         <span className="bar-right">敵は Lv{chapterLevel(no)}</span>
       </header>

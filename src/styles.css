@@ -2595,6 +2595,14 @@ button {
   .bar-title {
     letter-spacing: 0.02em;
   }
+  /* 章の画面の帯は、「14章」を上に小さく出して、章の名前を1行に収める（「ストアの柱の道」など7文字だと折れていた。2026-11-29） */
+  .chapter-bar-title {
+    line-height: 1.15;
+  }
+  .chapter-bar-no {
+    display: block;
+    font-size: 11px;
+  }
   .bar-right {
     font-size: 13px;
   }
