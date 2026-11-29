@@ -124,7 +124,7 @@ export function Hangar({
           </div>
           {sel && (
             <div className="split-info">
-              <CharacterCard c={sel} />
+              <CharacterCard c={sel} story={story} />
               <BattlePrep sel={sel} garage={garage} box={box} prep={prep} story={story} />
               <div className="actions">
                 <button className="btn primary big" disabled={!fighter} onClick={() => fighter && onFight(fighter, prep.loadout)}>

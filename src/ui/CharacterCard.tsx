@@ -38,7 +38,8 @@ function StatBar({
   );
 }
 
-export function CharacterCard({ c, compact }: { c: Character; compact?: boolean }) {
+/** story：ストーリーのロボを選ぶ画面。レベルで増える分（+）は、このときだけ出す（2026-11-29） */
+export function CharacterCard({ c, compact, story }: { c: Character; compact?: boolean; story?: boolean }) {
   const s = c.spec;
   const el = ELEMENT_INFO[s.element];
   const sk = SKILL_TABLE[c.skill.kind];
@@ -48,8 +49,10 @@ export function CharacterCard({ c, compact }: { c: Character; compact?: boolean 
   const mine = c.source === 'ai' || c.source === 'local';
   const g = growthOf(expOf(c));
   // ストーリーのバトルで、レベルの分だけ増える数字（2026-11-26。「レベルが上がったのに数字が同じ」と言われたため）。
-  // カードの数字は、対戦で使う Lv1 の数字のまま。バトルの中の姿（fightLevel のあるロボ）は、もう増えているので出さない
-  const grown = mine && g.level > 1 && !c.fightLevel ? atLevel(c, g.level).stats : null;
+  // カードの数字は、対戦で使う Lv1 の数字のまま。バトルの中の姿（fightLevel のあるロボ）は、もう増えているので出さない。
+  // 「+」はストーリーのロボを選ぶときだけ（2026-11-29、持ち主の希望。コンピュータと対戦でも強くなって見えたため）
+  const leveled = mine && g.level > 1 && !c.fightLevel;
+  const grown = leveled && story ? atLevel(c, g.level).stats : null;
   const plus = (k: keyof Character['stats']) => (grown ? grown[k] - c.stats[k] : undefined);
   return (
     <div className={`card${compact ? ' compact' : ''}`} style={style}>
@@ -104,6 +107,9 @@ export function CharacterCard({ c, compact }: { c: Character; compact?: boolean 
           <b>+</b> は、ストーリーのバトルで Lv{g.level} の分 強くなる数字（Lv1 より {Math.round((levelMult(g.level) - 1) * 100)}%
           アップ）。コンピュータと対戦・ふたりで対戦は、左の数字で戦う
         </div>
+      )}
+      {leveled && !story && (
+        <div className="stats-note">レベルの強さは、ストーリーのバトルだけ。コンピュータと対戦・ふたりで対戦は、この数字（Lv1）で戦う</div>
       )}
       {!compact && (
         <div className="abilities">
