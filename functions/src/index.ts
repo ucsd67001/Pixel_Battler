@@ -206,9 +206,18 @@ async function verify(req: { get(name: string): string | undefined }, res: { sta
   }
 }
 
+// ほかの場所の画面から呼ばれてよい場所（CORS。2026-12-01、デプロイナウのコンテストのため）。
+// pixelbattler.web.app の画面は同じ場所なので、ここに入れなくてよい。
+// 呼べても、ログインの印（ID トークン）が無ければ何もできない。ログインできる場所は Firebase の「承認済みドメイン」が決める
+const CROSS_ORIGINS = [
+  /^https:\/\/[a-z0-9-]+\.lolipop-now\.app$/, // ロリポップ！デプロイナウ（npm run build:deploynow で作った画面）
+  /^http:\/\/localhost:\d+$/, // 手元で、デプロイナウ用の画面を試すとき
+];
+
 export const api = onRequest(
   {
     region: 'asia-northeast1',
+    cors: CROSS_ORIGINS,
     secrets: [OPENAI_API_KEY, ALLOWED_EMAILS, HIDDEN_RULE],
     timeoutSeconds: 120,
     memory: '512MiB',

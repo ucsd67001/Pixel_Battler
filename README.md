@@ -49,6 +49,18 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; npm run deploy
 cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:secrets:set ALLOWED_EMAILS --project pixel-battler-gemu
 ```
 
+## ロリポップ！デプロイナウにも置く（2026-12-01。デプロイナウコンテストのため）
+
+デプロイナウに置けるのは、画面のファイル（HTML・JS など）だけ。そこで、**画面のコピーだけをデプロイナウに置き、サーバー・データ・ログインはいまの Firebase を使う**。入口が2つになるが、中身は同じ（ログインしていれば、どちらから入っても同じガレージ）。
+
+- `npm run build:deploynow` で `dist-deploynow/` を作る。この画面は、サーバーを `https://pixelbattler.web.app/api/...` に呼びに行く（`src/lib/api.ts` の `API_BASE`）。できた `dist-deploynow/` の中身を、デプロイナウの画面に置く（静的サイト）
+- サーバーは、`*.lolipop-now.app` と手元（`localhost`）からの呼び出しを許す（`functions/src/index.ts` の `CROSS_ORIGINS`）。ほかの場所には許さない
+- Google ログインは、Firebase の Authentication の「承認済みドメイン」に、デプロイナウの住所を足しておく（持ち主が画面で足す）
+- ⚠️ 直したものを出すときは、**両方に出す**（Firebase は `npm run deploy`、デプロイナウは `npm run build:deploynow` のあと置き直す）。片方だけ古いと、サーバーと合わなくなることがある
+- ⚠️ コンテストの審査が終わるまで、デプロイナウの画面を消したり非公開にしたりしない（応募が無効になる）
+- ログインしていないときのロボ（このスマホの中）と消音の設定は、入口ごとに別になる
+- 手元で試す：`npm run build:deploynow` のあと `npx vite preview --mode deploynow --outDir dist-deploynow --port 5190`（`.claude/launch.json` の `deploynow`）
+
 ## 遊び方
 
 1. 「写真から作る」で写真を選ぶ → AIが写真を読み、ロボの姿・属性・能力の傾向・スキル・必殺技を決める

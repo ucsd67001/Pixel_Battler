@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-deploynow/
 .cache/
 .env
 .env.*

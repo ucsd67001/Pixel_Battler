@@ -11,6 +11,11 @@ export interface Health {
   auth: boolean;
 }
 
+// サーバーの住所。ふだんは同じ場所の /api（Firebase の上でも、手元でも）。
+// デプロイナウに置く画面（npm run build:deploynow。2026-12-01）は、別の場所から Firebase のサーバーを呼ぶ。
+// そのぶん、サーバー（functions/src/index.ts の CROSS_ORIGINS）が、その場所からの呼び出しを許している
+const API_BASE = import.meta.env.MODE === 'deploynow' ? 'https://pixelbattler.web.app' : '';
+
 const NO_HEALTH: Health = { ai: false, model: '', auth: false };
 let health: Promise<Health> | null = null;
 
@@ -18,7 +23,7 @@ let health: Promise<Health> | null = null;
 export function checkHealth(): Promise<Health> {
   health ??= (async () => {
     try {
-      const r = await fetch('/api/health');
+      const r = await fetch(`${API_BASE}/api/health`);
       if (r.ok) return (await r.json()) as Health;
     } catch {
       // つながらないとき
@@ -43,7 +48,7 @@ export async function postApi(
   const token = await idToken().catch(() => null);
   if (token) headers.Authorization = `Bearer ${token}`;
   else if (opt.needLogin) throw new Error('login required');
-  return fetch(path, {
+  return fetch(API_BASE + path, {
     method: 'POST',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),

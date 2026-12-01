@@ -42,6 +42,7 @@
   1. `npm run build`
   2. `npm run build:functions`（⚠️ 忘れると、サーバーに古いコードが出る）
   3. `firebase deploy --only firestore:rules,firestore:indexes,functions,hosting --project pixel-battler-gemu --non-interactive`（索引＝`firestore.indexes.json` は 2026-11-25 から。ランキングが使う）
+- **デプロイナウにも置いている**（2026-12-01 から。コンテストのため。README の「ロリポップ！デプロイナウにも置く」）：画面を直して出したら、`npm run build:deploynow` で作り直して、デプロイナウにも置き直す（置くのは持ち主）
 - Secret Manager の中身を変えたら、**functions を出し直す**（出し直さないと効かない）
 - コミットの最後は `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - ⚠️ **bash に Python やスクリプトを直接書かない**（クォートや改行が化ける）。スクラッチにファイルとして書いてから走らせる

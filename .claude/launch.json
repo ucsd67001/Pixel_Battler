@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5180
+    },
+    {
+      "name": "deploynow",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--mode", "deploynow", "--outDir", "dist-deploynow", "--port", "5190", "--strictPort"],
+      "port": 5190
     }
   ]
 }
