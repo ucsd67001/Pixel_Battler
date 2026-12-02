@@ -21,11 +21,17 @@ const walk = (d) => {
 walk(path.join(root, 'src'));
 files.push(path.join(root, 'index.html'));
 
+// 小学校で習わない漢字を、そのことばに限って使ってよいもの（持ち主が決めたものだけ）
+const ALLOWED_WORDS = [
+  'ドナウの暖炉', // 17章の名前（2026-12-02、持ち主が「ちょっと対象年齢を上げて」。「炉」は中学校で習う）
+];
+
 let bad = 0;
 for (const f of files) {
   const lines = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).split('\n');
   lines.forEach((line, i) => {
-    const code = line.replace(/(^|\s)\/\/.*$/, '').replace(/<!--.*?-->/g, '');
+    let code = line.replace(/(^|\s)\/\/.*$/, '').replace(/<!--.*?-->/g, '');
+    for (const w of ALLOWED_WORDS) code = code.split(w).join('');
     const hard = [...new Set([...code].filter((c) => /[㐀-鿿]/.test(c) && !school.has(c)))];
     if (hard.length) {
       bad++;
