@@ -2166,8 +2166,10 @@ button {
 .room-screen {
   overflow-y: auto;
 }
+/* 列は minmax(0, 1fr)：何も書かないと、横に送る「合体の相手」の列の長さに引っぱられて、スマホで画面からはみ出す（2026-12-26） */
 .room-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   width: min(720px, 100%);
   margin: 0 auto;
@@ -2257,6 +2259,7 @@ button {
 }
 .room-pick {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .room-pick .roster {
