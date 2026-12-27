@@ -2799,6 +2799,11 @@ button {
   .chapter-bar-title {
     line-height: 1.15;
   }
+  /* 長い章の名前（「マンチェスターの工場」＝10文字）は、右の「敵は Lv58」とのあいだに1行で入る大きさにする（2026-12-27） */
+  .chapter-bar-title.long {
+    font-size: clamp(11px, calc((100vw - 235px) / 10), 15px);
+    letter-spacing: 0;
+  }
   .chapter-bar-no {
     display: block;
     font-size: 11px;
