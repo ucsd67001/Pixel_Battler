@@ -14,6 +14,7 @@ import {
   fairChar, isLocalRoom, makeNetBattle, openRoomLink, RoomSession, withPartner, type NetBattle, type RoomPlayer, type RoomState,
 } from '../net/room';
 import { BattlePrep, useLoadout } from './BattlePrep';
+import { RosterItem } from './parts';
 
 type Status = 'loading' | 'login' | 'error' | 'ready';
 
@@ -156,9 +157,10 @@ export function Room({
         {status === 'login' && (
           <div className="empty room-msg">
             <p>ふたりで対戦するには、Google でログインしてください。</p>
-            <button className="btn primary" onClick={() => login().catch(() => setErr('ログインできませんでした。'))}>
+            <button className="btn primary" onClick={() => login().then(setErr)}>
               Google でログイン
             </button>
+            {err && <div className="room-err">{err}</div>}
           </div>
         )}
         {status === 'error' && <div className="empty">部屋に つなげませんでした。少しあとで、もう一度ひらいてください。</div>}
@@ -200,16 +202,15 @@ export function Room({
                     <RosterTools view={view} total={hangar.length} />
                     <div className="roster">
                       {view.shown.map((c) => (
-                        <button
+                        <RosterItem
                           key={c.id}
-                          className={`roster-item${chosen?.id === c.id ? ' on' : ''}`}
-                          style={{ '--el': ELEMENT_INFO[c.spec.element].color } as CSSProperties}
+                          thumb={c.thumb}
+                          name={c.spec.name}
+                          rank={c.rank}
+                          color={ELEMENT_INFO[c.spec.element].color}
+                          on={chosen?.id === c.id}
                           onClick={() => setPick(c)}
-                        >
-                          {c.thumb ? <img src={c.thumb} alt="" /> : <span className="noimg" />}
-                          <span className="roster-name">{c.spec.name}</span>
-                          <span className={`rank mini rank-${c.rank}`}>{c.rank}</span>
-                        </button>
+                        />
                       ))}
                     </div>
                     {chosen && <BattlePrep sel={chosen} garage={garage} box={box} prep={prep} story={false} />}

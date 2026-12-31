@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import type { Character, Element, Rank } from '../game/types';
-import { ELEMENTS } from '../game/types';
+import { ELEMENTS, RANKS, type Character, type Element } from '../game/types';
 import { ELEMENT_INFO } from '../game/data';
 import { levelOf } from '../game/level';
 import { readRecord, totalWins } from '../game/record';
+import { readLocal, writeLocal } from '../lib/local';
 
 // ロボを選ぶ列（ガレージ・コンピュータと対戦・ストーリー・ふたりで対戦）の、並べかえと属性のしぼりこみ（2026-11-26）。
 // 選んだ並べかえとしぼりこみは、このスマホに覚えておく（どの画面でも同じ）
@@ -18,7 +18,6 @@ const SORTS: { key: RosterSort; label: string }[] = [
   { key: 'wins', label: '勝った数順' },
 ];
 
-const RANK_ORDER: Record<Rank, number> = { S: 0, A: 1, B: 2, C: 3 };
 const winsOf = (c: Character) => totalWins(readRecord(c.record));
 const byNew = (a: Character, b: Character) => b.createdAt - a.createdAt;
 
@@ -26,34 +25,22 @@ const byNew = (a: Character, b: Character) => b.createdAt - a.createdAt;
 const COMPARE: Record<RosterSort, (a: Character, b: Character) => number> = {
   new: byNew,
   level: (a, b) => levelOf(b) - levelOf(a) || byNew(a, b),
-  rank: (a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank] || levelOf(b) - levelOf(a) || byNew(a, b),
+  rank: (a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) || levelOf(b) - levelOf(a) || byNew(a, b),
   wins: (a, b) => winsOf(b) - winsOf(a) || levelOf(b) - levelOf(a) || byNew(a, b),
 };
 
 const KEY = 'pb.roster.v1';
 
-function load(): { sort: RosterSort; filter: RosterFilter } {
-  try {
-    const x = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return {
-      sort: SORTS.some((s) => s.key === x?.sort) ? x.sort : 'new',
-      filter: (ELEMENTS as readonly string[]).includes(x?.filter) ? x.filter : 'all',
-    };
-  } catch {
-    return { sort: 'new', filter: 'all' };
-  }
-}
+const load = () =>
+  readLocal(KEY, (x): { sort: RosterSort; filter: RosterFilter } => ({
+    sort: SORTS.some((s) => s.key === x?.sort) ? x.sort : 'new',
+    filter: (ELEMENTS as readonly string[]).includes(x?.filter) ? x.filter : 'all',
+  }));
 
 /** 並べかえとしぼりこみをしたロボの列。filter は、その属性のロボがいなければ「全部」と同じにする */
 export function useRosterView(list: Character[]) {
   const [view, setView] = useState(load);
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(view));
-    } catch {
-      // 覚えられなくても、並べかえはできる
-    }
-  }, [view]);
+  useEffect(() => void writeLocal(KEY, view), [view]);
   const counts = useMemo(() => {
     const n = Object.fromEntries(ELEMENTS.map((e) => [e, 0])) as Record<Element, number>;
     for (const c of list) n[c.spec.element]++;

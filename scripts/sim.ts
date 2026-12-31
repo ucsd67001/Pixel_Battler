@@ -89,7 +89,7 @@ console.log('ストーリー（何体目ごとの勝率。左が同じレベル�
 const slotSum = [0, 0, 0, 0, 0].map(() => [0, 0]);
 for (const ch of CHAPTERS) {
   const row: string[] = [];
-  for (let slot = 0; slot < 5; slot++) {
+  for (let slot = 0; slot < CHAPTER_SIZE; slot++) {
     const r = [0, 3].map((plus, k) => {
       let w = 0;
       for (let i = 0; i < S; i++) {

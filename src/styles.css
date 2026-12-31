@@ -1171,6 +1171,7 @@ button {
   color: var(--muted);
 }
 .stat-bar {
+  display: flex;
   height: 8px;
   background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
@@ -1197,9 +1198,6 @@ button {
 /* レベルで増えた分（ストーリーのバトルだけ。2026-11-26） */
 .stats.grown .stat {
   grid-template-columns: 52px 1fr 48px 44px;
-}
-.stat-bar {
-  display: flex;
 }
 .stat-bar .stat-more {
   background: color-mix(in srgb, var(--el) 35%, transparent);
@@ -1802,6 +1800,7 @@ button {
 }
 .banner.s1 .banner-text {
   text-align: right;
+  animation-name: textInR;
 }
 .banner-sub {
   font-family: var(--mono);
@@ -1836,9 +1835,6 @@ button {
     opacity: 0;
     transform: translateX(-60px);
   }
-}
-.banner.s1 .banner-text {
-  animation-name: textInR;
 }
 @keyframes textInR {
   from {
@@ -2192,6 +2188,8 @@ button {
   text-shadow: 0 0 10px rgba(255, 59, 92, 0.6);
 }
 .room-slot {
+  width: 100%;
+  box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--el, #6cf) 60%, transparent);
   border-radius: 12px;
   padding: 10px;
@@ -2306,10 +2304,6 @@ button {
   }
 }
 
-.room-slot {
-  width: 100%;
-  box-sizing: border-box;
-}
 .room-screen .btn:disabled {
   opacity: 0.35;
   filter: grayscale(0.8);
@@ -2514,6 +2508,10 @@ button {
 
 /* ── マイページ（2026-11-25） ── */
 .my-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   text-align: center;
 }
 .my-name b {
@@ -2595,12 +2593,6 @@ button {
   font-size: 12px;
   color: #b9cbea;
   line-height: 1.5;
-}
-.my-name {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
 }
 .my-name small b {
   display: inline;

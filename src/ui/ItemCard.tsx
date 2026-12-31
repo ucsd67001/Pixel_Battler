@@ -13,7 +13,7 @@ export function ItemCard({ item }: { item: Item }) {
   const t = ITEM_TABLE[s.kind];
   const style = { '--el': s.colors.accent } as CSSProperties;
   return (
-    <div className="card item-card" style={style}>
+    <div className="card" style={style}>
       <div className="card-head">
         {item.thumb && <img className="card-thumb" src={item.thumb} alt="" />}
         <div className="card-names">

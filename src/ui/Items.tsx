@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { useItemBox } from '../game/itemBox';
 import { ITEM_TABLE, type Item, type ItemGroup } from '../game/items';
 import { ItemCard, ItemShowcase } from './ItemCard';
+import { RosterItem } from './parts';
 
 type Filter = 'all' | ItemGroup;
 const FILTERS: [Filter, string][] = [
@@ -11,7 +12,7 @@ const FILTERS: [Filter, string][] = [
 ];
 
 // アイテムの置き場（2026-11-25。docs/ITEMS.md の段階3）。一覧・大きく見る・消す。
-// ロボに持たせるのは段階4（ガレージやロボを選ぶ画面から）
+// ロボに持たせるのは、ガレージやロボを選ぶ画面から（BattlePrep.tsx）
 export function Items({ onBack, onCreate }: { onBack: () => void; onCreate: () => void }) {
   const box = useItemBox();
   const [filter, setFilter] = useState<Filter>('all');
@@ -41,7 +42,7 @@ export function Items({ onBack, onCreate }: { onBack: () => void; onCreate: () =
   const count = (g: Filter) => (g === 'all' ? box.list.length : box.list.filter((x) => ITEM_TABLE[x.spec.kind].group === g).length);
 
   return (
-    <div className="screen hangar-screen items-screen">
+    <div className="screen hangar-screen">
       <header className="bar">
         <button className="btn ghost small" onClick={onBack}>
           ◀ タイトル
@@ -90,19 +91,16 @@ export function Items({ onBack, onCreate }: { onBack: () => void; onCreate: () =
                 ))}
               </div>
               {list.map((x) => (
-                <button
+                <RosterItem
                   key={x.seed}
-                  className={`roster-item${sel?.seed === x.seed ? ' on' : ''}`}
-                  style={{ '--el': x.spec.colors.accent } as CSSProperties}
+                  thumb={x.thumb}
+                  name={x.spec.name}
+                  sub={ITEM_TABLE[x.spec.kind].label}
+                  rank={x.rank}
+                  color={x.spec.colors.accent}
+                  on={sel?.seed === x.seed}
                   onClick={() => setSelSeed(x.seed)}
-                >
-                  {x.thumb ? <img src={x.thumb} alt="" /> : <span className="noimg" />}
-                  <span className="roster-name">
-                    {x.spec.name}
-                    <small>{ITEM_TABLE[x.spec.kind].label}</small>
-                  </span>
-                  <span className={`rank mini rank-${x.rank}`}>{x.rank}</span>
-                </button>
+                />
               ))}
               {!list.length && <span className="item-none">この中には、まだありません</span>}
             </div>

@@ -1,23 +1,24 @@
 // 写真を OpenAI に読ませて、アイテム（武器か防具）の設計図（ItemSpec）を作る（2026-11-25。docs/ITEMS.md の段階2）。
 // ⚠️ 鍵はこのファイルの外から渡す。鍵をログやエラーに出さない。
-// 手元（vite.config.ts）でも Firebase の Cloud Functions（functions/src/index.ts）でも、analyzeItem をそのまま呼ぶ。
+// 手元（vite.config.ts）でも Firebase の Cloud Functions（functions/src/index.ts）でも、makeItem をそのまま呼ぶ。
 // AI が決めるのは、種類・名前・説明・色・形の特ちょうだけ。強さ（総合力とランク）は、写真の印から機械で決める（src/game/items.ts の itemPower）。
 
-import { ITEM_DECOS, ITEM_JSON_SCHEMA, ITEM_KINDS, ITEM_TABLE, sanitizeItemSpec, type ItemSpec } from '../src/game/items';
+import {
+  buildItem, ITEM_DECOS, ITEM_JSON_SCHEMA, ITEM_KINDS, ITEM_TABLE, localItemSpec, sanitizeItemSpec, type Item, type ItemSpec,
+} from '../src/game/items';
 import { isHash } from '../src/game/spec';
 import { hardKanji } from '../src/game/kanji';
-import { chat, modelsFor } from './analyze';
+import { chat, errText, isImage, modelsFor, photoMessages, readThumb, textSchema, type AiOptions, type Cache } from './common';
 
 // 指示を大きく変えたら上げる（同じ写真でも、前の指示で作った設計図を返さないため）。ロボの取り置きとは名前を分ける
 const ITEM_CACHE_VERSION = 'i1';
 export const itemCacheKey = (hash: string) => `${ITEM_CACHE_VERSION}_${hash}`;
 
-export interface ItemCache {
-  get(key: string): Promise<unknown | null>;
-  set(key: string, spec: ItemSpec): Promise<void>;
+interface ItemOptions extends AiOptions {
+  cache: Cache<ItemSpec>;
 }
 
-export interface AnalyzeItemResult {
+interface AnalyzeItemResult {
   spec: ItemSpec;
   cached: boolean;
   model: string;
@@ -53,32 +54,15 @@ const USER_PROMPT = 'この写真から、ロボが持つアイテムを一つ�
 /** 画面に出るアイテムの文に入っている、小学校で習わない漢字 */
 export const itemHardKanji = (s: ItemSpec) => hardKanji(`${s.name} ${s.description} ${s.motif}`);
 
-async function callOpenAI(image: string, model: string, apiKey: string, avoid: string[] = []): Promise<ItemSpec> {
-  const text = avoid.length
-    ? `${USER_PROMPT}\n注意：「${avoid.join('」「')}」は小学校で習わない漢字なので、使わないでください（ひらがなかカタカナにするか、やさしい言葉に言いかえる）。`
-    : USER_PROMPT;
-  const raw = await chat(model, apiKey, 'item_spec', ITEM_JSON_SCHEMA, [
-    { role: 'system', content: SYSTEM_PROMPT },
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text },
-        { type: 'image_url', image_url: { url: image, detail: 'low' } },
-      ],
-    },
-  ]);
+async function callOpenAI(image: string, model: string, apiKey: string, avoid?: string[]): Promise<ItemSpec> {
+  const raw = await chat(model, apiKey, 'item_spec', ITEM_JSON_SCHEMA, photoMessages(SYSTEM_PROMPT, USER_PROMPT, image, avoid));
   // 特別な写真のしるしは、アイテムにはまだ使わない（docs/ITEMS.md の「まだ決めていないこと」）
   return { ...sanitizeItemSpec(raw), bonus: 0 };
 }
 
 // 文だけの書き直し（写真は送らない）。習わない漢字が残ったときに使う
 const FIX_FIELDS = ['name', 'description', 'motif'] as const;
-const FIX_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...FIX_FIELDS],
-  properties: Object.fromEntries(FIX_FIELDS.map((k) => [k, { type: 'string' }])),
-};
+const FIX_SCHEMA = textSchema(FIX_FIELDS);
 const FIX_PROMPT = `あなたは、小学6年生が遊ぶゲームの文を、やさしく直す係です。
 アイテムの紹介の文の中に、小学校で習わない漢字が入っています。その字を使わないように書き直してください。
 - 名指しした字は、ひらがなかカタカナにするか、小学校で習う漢字だけのやさしい言葉に言いかえる。
@@ -99,18 +83,14 @@ async function fixItemText(spec: ItemSpec, apiKey: string, model: string): Promi
     const next = sanitizeItemSpec({ ...spec, name: raw?.name, description: raw?.description, motif: raw?.motif });
     return itemHardKanji(next).length < hard.length ? { ...next, bonus: spec.bonus } : spec;
   } catch (e) {
-    console.warn(`[item] 文の書き直しに失敗：${String((e as Error).message).slice(0, 200)}`);
+    console.warn(`[item] 文の書き直しに失敗：${errText(e)}`);
     return spec;
   }
 }
 
-export async function analyzeItem(
-  image: string,
-  hash: string,
-  opt: { apiKey: string; model: string; cache: ItemCache },
-): Promise<AnalyzeItemResult> {
+async function analyzeItem(image: string, hash: string, opt: ItemOptions): Promise<AnalyzeItemResult> {
   if (!isHash(hash)) throw new Error('bad hash');
-  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error('bad image');
+  if (!isImage(image)) throw new Error('bad image');
 
   // 同じ写真には、同じ設計図を返す
   const hit = await opt.cache.get(itemCacheKey(hash)).catch(() => null);
@@ -128,23 +108,21 @@ export async function analyzeItem(
           const again = await callOpenAI(image, model, opt.apiKey, hard);
           if (itemHardKanji(again).length < hard.length) spec = again;
         } catch (e) {
-          console.warn(`[item] 作り直しに失敗：${String((e as Error).message).slice(0, 200)}`);
+          console.warn(`[item] 作り直しに失敗：${errText(e)}`);
         }
         spec = await fixItemText(spec, opt.apiKey, model);
       }
-      await opt.cache.set(itemCacheKey(hash), spec).catch((e) => console.warn(`[item] cache: ${String(e).slice(0, 200)}`));
+      await opt.cache.set(itemCacheKey(hash), spec).catch((e) => console.warn(`[item] cache: ${errText(e)}`));
       return { spec, cached: false, model };
     } catch (e) {
       lastError = e;
-      console.warn(`[item] ${model} failed: ${String((e as Error).message).slice(0, 300)}`);
+      console.warn(`[item] ${model} failed: ${errText(e, 300)}`);
     }
   }
   throw lastError ?? new Error('analyze item failed');
 }
 
 // ── アイテムの置き場に入れるもの（画面から届いた中身を確かめる） ──
-const THUMB = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
-const THUMB_MAX = 120_000;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 export interface ItemInput {
@@ -159,7 +137,23 @@ export function readItemInput(body: any): ItemInput | null {
   const b = body ?? {};
   const hash = String(b.hash ?? '');
   if (!isHash(hash)) return null;
-  const thumb = typeof b.thumb === 'string' && b.thumb.length <= THUMB_MAX && THUMB.test(b.thumb) ? b.thumb : undefined;
   const colors = Array.isArray(b.colors) ? b.colors.filter((c: unknown) => typeof c === 'string' && COLOR.test(c)).slice(0, 4) : [];
-  return { image: String(b.image ?? ''), hash, thumb, colors };
+  return { image: String(b.image ?? ''), hash, thumb: readThumb(b.thumb), colors };
+}
+
+/** 写真からアイテムを作る。AI につながらなければ、写真の印と色から作る（ロボと同じく、遊べなくならないように） */
+export async function makeItem(inp: ItemInput, opt: ItemOptions): Promise<Item> {
+  let spec: ItemSpec;
+  let source: Item['source'] = 'ai';
+  try {
+    if (!opt.apiKey) throw new Error('no api key');
+    spec = (await analyzeItem(inp.image, inp.hash, opt)).spec;
+  } catch (e) {
+    console.warn(`[item] AI につながらない → 写真の色から：${errText(e)}`);
+    spec = localItemSpec(inp.hash, inp.colors);
+    source = 'local';
+  }
+  const item = buildItem(spec, inp.hash, source, inp.thumb);
+  console.log(`[item] ${spec.motif} → ${spec.name}（${spec.kind}・${item.rank}・${source}）`);
+  return item;
 }

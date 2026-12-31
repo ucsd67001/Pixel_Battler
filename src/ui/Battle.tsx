@@ -16,7 +16,7 @@ import { elementTip, GLOSSARY } from '../game/glossary';
 import { playBgm, sfx, stopBgm, type BgmName } from '../lib/sfx';
 import { mulberry32 } from '../game/random';
 import type { NetBattle } from '../net/room';
-import { endRecord, startRecord, type BattleTicket } from '../game/garage';
+import { endRecord, startRecord, type BattleTicket } from '../game/player';
 import type { RecordMode } from '../game/record';
 
 interface SideHud {
@@ -564,7 +564,7 @@ export function Battle({
       <div className="hud-bottom">
         <div className="message">{msg}</div>
         {gone ? (
-          <div className="result gone">
+          <div className="result">
             <div className="result-title small">あいてが ぬけました</div>
             <div className="actions row">
               <button className="btn primary" onClick={onExit}>

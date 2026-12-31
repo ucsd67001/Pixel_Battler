@@ -158,7 +158,7 @@
 - **部屋に送る形**（`src/net/room.ts`）：部屋の札（`players`）に書けるのは名前・ロボ・時刻だけ（`firestore.rules`）なので、合体の相手は、ベースのロボの中に `partner` として入れる（`withPartner`）。送るときは、2体とも写真（thumb）・経験値・戦績・アイテムを外す（`publicChar`）。合体した数字や名前は送らない
 - **作り直し**（`fairChar`）：届いたロボは、2体ともそれぞれ設計図と写真の印から作り直し（`plainChar`）、合体できる組み合わせ（`canFuse`。同じロボどうしは×）なら `withFusion` で合体させる。どちらのスマホでも同じ計算なので、同じ数字・同じ名前になる。先に動くか（`goesFirst`）・部屋に出す名前も、作り直した姿で決める
 - 合体のときはアイテムを持たない（合体とアイテムは、どちらか一つ）
-- **整理券**（`functions/src/index.ts` の `/api/battle/start`）：画面は、合体したロボのとき、相手の写真の印（`partner`）もいっしょに送る（`src/game/garage.ts` の `startRecord`）。サーバーは
+- **整理券**（`functions/src/routes/battle.ts` の `/api/battle/start`）：画面は、合体したロボのとき、相手の写真の印（`partner`）もいっしょに送る（`src/game/player.ts` の `startRecord`）。サーバーは
   - 相手の印の形がおかしい・ベースと同じ → 受けつけない（400）
   - 相手がその人のガレージにいない → 整理券を出さない（そのバトルは数えない）
   - ふたりで対戦では、部屋のバトルに入っているロボの `partner` の印と、送られた印が同じかも確かめる

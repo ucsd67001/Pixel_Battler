@@ -167,7 +167,7 @@ export function Ranking({ onBack, onMyPage }: { onBack: () => void; onMyPage: ()
           </div>
         )}
         <p className="page-note">
-          上から{RANKING_SIZE}番目までを出します。1分ごとに 新しくなります。戦績は 11月25日から数えています。
+          上から{RANKING_SIZE}番目までを出します。1分ごとに 新しくなります。戦績は 2026年11月25日から数えています。
           {tab === 'robots' && ' ロボの持ち主は、ニックネームを決めた人だけ名前が出ます。'}
         </p>
       </div>

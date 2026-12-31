@@ -1,5 +1,5 @@
 import {
-  ELEMENTS, type CharacterSpec, type Element, type Form, type SkillDef, type SkillKind, type Trait, type UltStyle, type WeaponType,
+  ELEMENTS, type CharacterSpec, type Element, type Form, type SkillDef, type SkillKind, type Trait, type UltStyle,
 } from './types';
 
 export const FORM_INFO: Record<Form, { label: string; en: string }> = {

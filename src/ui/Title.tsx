@@ -108,12 +108,7 @@ export function Title({
               className="btn primary big"
               onClick={() => {
                 setLoginError('');
-                login().catch((e) => {
-                  const code = String((e as { code?: string }).code ?? '');
-                  // 自分でログインの窓を閉じたときは、失敗として出さない
-                  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-                  setLoginError(`ログインできませんでした（${(e as Error).message}）`);
-                });
+                login().then(setLoginError);
               }}
             >
               Google でログイン

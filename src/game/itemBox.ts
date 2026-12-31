@@ -9,37 +9,23 @@ import { collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase
 import { buildItem, localItemSpec, withItem, type Item } from './items';
 import type { Character } from './types';
 import { GARAGE_LIMIT } from './storage';
-import { cloudLimit } from './garage';
-import { firestore, useUser } from '../lib/firebase';
+import { useCloudLimit } from './garage';
+import { useCloudUser } from '../lib/firebase';
+import { readLocalList, writeLocalList } from '../lib/local';
 import { AccessError, itemsFullMsg, makeItem } from '../lib/api';
 import type { PreparedImage } from '../lib/image';
 
-const CLOUD = !import.meta.env.DEV;
 const KEY = 'pb.items.v1';
 const watchers = new Set<() => void>();
 
-function loadLocal(): Item[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(list) ? (list as Item[]) : [];
-  } catch {
-    return [];
-  }
-}
-
+const loadLocal = () => readLocalList<Item>(KEY);
 function saveLocal(list: Item[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // 容量があふれたら、写真の縮小画像を外して入れ直す
-    try {
-      localStorage.setItem(KEY, JSON.stringify(list.map((x) => ({ ...x, thumb: undefined }))));
-    } catch {
-      /* 保存できなくても遊べる */
-    }
-  }
+  writeLocalList(KEY, list);
   watchers.forEach((f) => f());
 }
+
+const LOCAL_NOTE = 'AIにつながらなかったため、写真の色から作りました。';
+const noteOf = (item: Item) => (item.source === 'local' ? LOCAL_NOTE : '');
 
 export interface ItemBox {
   list: Item[];
@@ -56,13 +42,11 @@ export interface ItemBox {
 }
 
 export function useItemBox(): ItemBox {
-  const user = useUser();
-  const db = firestore();
-  const uid = CLOUD && db && user ? user.uid : null;
+  const { user, db, uid } = useCloudUser();
   const [local, setLocal] = useState(loadLocal);
   const [cloud, setCloud] = useState<Item[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [cloudMax, setCloudMax] = useState(GARAGE_LIMIT);
+  const cloudMax = useCloudLimit(uid); // 置き場の上限は、ガレージと同じ数（家族は100個、ほかは30個）
 
   useEffect(() => {
     const f = () => setLocal(loadLocal());
@@ -84,19 +68,6 @@ export function useItemBox(): ItemBox {
     );
   }, [uid, db]);
 
-  // 置き場の上限は、ガレージと同じ数（家族は100個、ほかは30個）
-  useEffect(() => {
-    setCloudMax(GARAGE_LIMIT);
-    if (!uid) return;
-    let off = false;
-    cloudLimit(uid)
-      .then((n) => !off && setCloudMax(n))
-      .catch((e) => console.warn('[items] limit', e));
-    return () => {
-      off = true;
-    };
-  }, [uid]);
-
   const isCloud = !!uid && !failed;
   const list = isCloud ? (cloud ?? []) : local;
   const limit = isCloud ? cloudMax : GARAGE_LIMIT;
@@ -109,7 +80,7 @@ export function useItemBox(): ItemBox {
     if (isCloud) {
       // サーバーが作って、置き場に入れる（一覧は onSnapshot で新しくなる）
       const r = await makeItem(img, true);
-      return { ...r, note: r.item.source === 'local' ? 'AIにつながらなかったため、写真の色から作りました。' : '' };
+      return { ...r, note: noteOf(r.item) };
     }
     // 手元：作ってもらって、このスマホの中に入れる。つながらなければ、写真の色から作る
     let item: Item;
@@ -121,7 +92,7 @@ export function useItemBox(): ItemBox {
       item = buildItem(localItemSpec(img.hash, img.colors), img.hash, 'local', img.thumb);
     }
     saveLocal([item, ...loadLocal().filter((x) => x.seed !== item.seed)].slice(0, GARAGE_LIMIT));
-    return { item, again: false, note: item.source === 'local' ? 'AIにつながらなかったため、写真の色から作りました。' : '' };
+    return { item, again: false, note: noteOf(item) };
   };
 
   const remove = async (item: Item) => {

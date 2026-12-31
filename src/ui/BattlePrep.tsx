@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Character, Stats } from '../game/types';
 import type { Garage } from '../game/garage';
 import type { ItemBox } from '../game/itemBox';
 import { ELEMENT_INFO, TRAIT_TABLE, ULT_TABLE } from '../game/data';
-import { atLevel, levelOf } from '../game/level';
+import { atLevel, LEVEL_STEP, levelOf } from '../game/level';
 import { STAR_LABEL, canFuse } from '../game/fusion';
 import { buildFighter, partnerOf, readLoadout, saveLoadout, type Loadout, type LoadoutMode } from '../game/loadout';
 import { GLOSSARY } from '../game/glossary';
 import { ItemSlot } from './ItemSlot';
+import { RosterItem } from './parts';
 import { Term } from './Term';
 
 // 戦う前の「どうやって戦う？」（2026-11-29。docs/FUSION.md の段階2）。そのまま・アイテム・合体から一つ選ぶ。
@@ -116,7 +117,7 @@ function FusionView({
   const f = fused.fusion!;
   // 増えた分を「レベルいくつ分」で見せる（4つの数字が3%増えると、1レベル上と同じくらい強くなる）
   const rate = STAT_ROWS.reduce((s, r) => s + f.gain[r.key] / Math.max(1, base.stats[r.key]), 0) / STAT_ROWS.length;
-  const levels = Math.round(rate / 0.03);
+  const levels = Math.round(rate / LEVEL_STEP);
   const u = fused.spec.ultimate;
   return (
     <div className="fusion">
@@ -125,18 +126,15 @@ function FusionView({
       </div>
       <div className="fusion-pick">
         {others.map((c) => (
-          <button
+          <RosterItem
             key={c.seed}
-            className={`roster-item${c.seed === partner.seed ? ' on' : ''}`}
-            style={{ '--el': ELEMENT_INFO[c.spec.element].color } as CSSProperties}
+            thumb={c.thumb}
+            name={c.spec.name}
+            sub={`Lv${levelOf(c)}`}
+            color={ELEMENT_INFO[c.spec.element].color}
+            on={c.seed === partner.seed}
             onClick={() => onPartner(c)}
-          >
-            {c.thumb ? <img src={c.thumb} alt="" /> : <span className="noimg" />}
-            <span className="roster-name">
-              {c.spec.name}
-              <small>Lv{levelOf(c)}</small>
-            </span>
-          </button>
+          />
         ))}
       </div>
       <div className="fusion-result">

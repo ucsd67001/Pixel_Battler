@@ -1,4 +1,4 @@
-// AIにつながらないときに、写真の色だけからキャラを作る（遊べなくならないための予備）
+// AIにつながらないときに、写真の色だけからロボを作る（遊べなくならないための予備）
 
 import {
   ARMS, BACKS, BODIES, FORMS, HEADS, LEGS, SKILL_KINDS, TRAITS, ULT_STYLES, WEAPONS,

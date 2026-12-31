@@ -71,8 +71,7 @@ export function growthOf(exp: number | undefined): Growth {
   return { level, exp: e, into, need, left: need - into };
 }
 
-/** そのロボの経験値（無いロボは 0）。
- * 2026-11-25 の前の表（Lv1〜9 は1勝）でためた経験値は、本番のデータを一度だけ書き直した（functions/src/migrate.ts）ので、読みかえない */
+/** そのロボの経験値（無いロボは 0）。2026-11-25 の前の表でためた経験値は、本番のデータを書き直してあるので、読みかえない */
 export function expOf(c: { exp?: number }): number {
   return Math.min(MAX_EXP, Math.max(0, Math.floor(Number(c.exp) || 0)));
 }

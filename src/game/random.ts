@@ -1,4 +1,4 @@
-// 同じ写真から同じキャラが生まれるように、文字列から決まった乱数を作る
+// 同じ写真から同じロボが生まれるように、文字列から決まった乱数を作る
 
 export function seedFrom(text: string): number {
   let h = 1779033703 ^ text.length;

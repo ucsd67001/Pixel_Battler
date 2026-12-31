@@ -7,15 +7,13 @@
 
 import { isHash, lookSeed, sanitizeSpec } from '../src/game/spec';
 import { specHardKanji } from '../src/game/kanji';
-import { computeStats } from '../src/game/stats';
-import type { CharacterSpec, Rank, Stats } from '../src/game/types';
-import { sanitizeItemSpec, type ItemSpec } from '../src/game/items';
+import { computeStats, isStats } from '../src/game/stats';
+import { isRank, type CharacterSpec, type Rank, type Stats } from '../src/game/types';
+import { clampItemPower, sanitizeItemSpec, type ItemSpec } from '../src/game/items';
 import { itemHardKanji } from './items';
 
 /** 画面のカードの「SCAN ▸ ◯◯」に出す言葉（写真に写っていたものの代わり） */
 export const RIVAL_MOTIF = 'だれかのロボ';
-
-const RANKS: readonly Rank[] = ['S', 'A', 'B', 'C'];
 
 export interface RivalPayload {
   spec: CharacterSpec;
@@ -41,17 +39,8 @@ export function toRivalItem(item: { spec?: unknown; power?: unknown; rank?: unkn
   if (itemHardKanji({ ...spec, motif: '' }).length) return null; // 写っていたものは送らないので、見ない
   const power = Number(item.power);
   if (!Number.isFinite(power) || !isRank(item.rank)) return null;
-  return { spec: { ...spec, motif: '', bonus: 0 }, power: Math.max(92, Math.min(108, power)), rank: item.rank };
+  return { spec: { ...spec, motif: '', bonus: 0 }, power: clampItemPower(power), rank: item.rank };
 }
-
-/** 数字が正しい形か（正の整数で、ありえないほど大きくない） */
-export function isStats(s: any): s is Stats {
-  return (
-    !!s &&
-    (['hp', 'sp', 'atk', 'def'] as const).every((k) => Number.isInteger(s[k]) && s[k] > 0 && s[k] < 100000)
-  );
-}
-export const isRank = (r: unknown): r is Rank => RANKS.includes(r as Rank);
 
 /**
  * ガレージのロボを、敵として送る形にする。小学校で習わない漢字が残っているロボは出さない（null）。

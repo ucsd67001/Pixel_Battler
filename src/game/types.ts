@@ -78,7 +78,9 @@ export interface Stats {
   def: number;
 }
 
-export type Rank = 'S' | 'A' | 'B' | 'C';
+export const RANKS = ['S', 'A', 'B', 'C'] as const;
+export type Rank = (typeof RANKS)[number];
+export const isRank = (r: unknown): r is Rank => (RANKS as readonly unknown[]).includes(r);
 
 export interface SkillDef {
   kind: SkillKind;

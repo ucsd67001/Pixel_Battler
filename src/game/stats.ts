@@ -28,6 +28,11 @@ export function computeStats(spec: CharacterSpec, seed: string): { stats: Stats;
   return { ...statsFor(w, power), power };
 }
 
+/** 数字（HP・SP・こうげき・ぼうぎょ）が正しい形か（正の整数で、ありえないほど大きくない） */
+export function isStats(s: any): s is Stats {
+  return !!s && (['hp', 'sp', 'atk', 'def'] as const).every((k) => Number.isInteger(s[k]) && s[k] > 0 && s[k] < 100000);
+}
+
 /** 総合力のランク */
 export const rankOf = (power: number): Rank => (power >= 105 ? 'S' : power >= 100 ? 'A' : power >= 96 ? 'B' : 'C');
 

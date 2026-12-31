@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Character } from '../game/types';
 import { prepareImage } from '../lib/image';
 import { AccessError, analyze, checkHealth, type Health } from '../lib/api';
-import { login, logout, useUser } from '../lib/firebase';
+import { login, LOGIN_FAILED, logout, useUser } from '../lib/firebase';
 import { localSpec } from '../game/fallback';
 import { buildCharacter } from '../game/stats';
 import { garageFullMsg } from '../game/storage';
@@ -70,7 +70,7 @@ export function Create({
   const needLogin = !!health?.auth && user === null;
   // ログインできたら、前に失敗したときの赤い文を消す
   useEffect(() => {
-    if (user) setError((e) => (e.startsWith('ログインできませんでした') ? '' : e));
+    if (user) setError((e) => (e.startsWith(LOGIN_FAILED) ? '' : e));
   }, [user]);
 
   useEffect(() => {
@@ -199,12 +199,7 @@ export function Create({
               className="btn primary big"
               onClick={() => {
                 setError('');
-                login().catch((e) => {
-                  const code = String((e as { code?: string }).code ?? '');
-                  // 自分でログインの窓を閉じたときは、失敗として出さない
-                  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-                  setError(`ログインできませんでした（${(e as Error).message}）`);
-                });
+                login().then(setError);
               }}
             >
               Google でログインする
@@ -286,7 +281,7 @@ export function Create({
 
   if (make === 'item' && item) {
     return (
-      <div className="screen reveal-screen">
+      <div className="screen">
         <header className="bar">
           <button className="btn ghost small" onClick={onBack}>
             ◀ タイトル
@@ -320,7 +315,7 @@ export function Create({
   }
 
   return (
-    <div className="screen reveal-screen">
+    <div className="screen">
       <header className="bar">
         <button className="btn ghost small" onClick={onBack}>
           ◀ タイトル

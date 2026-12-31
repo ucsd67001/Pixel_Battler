@@ -7,6 +7,7 @@
 import type { Character } from './types';
 import { atLevel, levelOf } from './level';
 import { canFuse, withFusion } from './fusion';
+import { readLocal, writeLocal } from '../lib/local';
 
 export type LoadoutMode = 'none' | 'item' | 'fusion';
 export interface Loadout {
@@ -16,14 +17,7 @@ export interface Loadout {
 
 const KEY = 'pb.loadout.v1';
 
-function readAll(): Record<string, Loadout> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch {
-    return {};
-  }
-}
+const readAll = () => readLocal(KEY, (x): Record<string, Loadout> => (x && typeof x === 'object' ? x : {}));
 
 /** そのロボで前に選んだ選び方（無ければ、アイテムを持っていれば「アイテム」、なければ「そのまま」） */
 export function readLoadout(c: Character): Loadout {
@@ -35,13 +29,7 @@ export function readLoadout(c: Character): Loadout {
 }
 
 export function saveLoadout(c: Character, l: Loadout) {
-  try {
-    const all = readAll();
-    all[c.seed] = l;
-    localStorage.setItem(KEY, JSON.stringify(all));
-  } catch {
-    /* 覚えられなくても遊べる */
-  }
+  writeLocal(KEY, { ...readAll(), [c.seed]: l });
 }
 
 /** 合体の相手（ガレージにいて、ベースとちがうロボ）。いなければ undefined */

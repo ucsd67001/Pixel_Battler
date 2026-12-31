@@ -10,6 +10,7 @@
 import type { Character, CharacterSpec, Rank } from './types';
 import { rankOf } from './stats';
 import { rngFrom } from './random';
+import { colorOf, en, obj, pickOf, str, textOf } from './clean';
 
 export type Parts = CharacterSpec['parts'];
 
@@ -95,14 +96,6 @@ export const ITEM_POWER = {
 };
 
 // ── AI が返すアイテムの設計図の形と、受け取ったものをそろえる処理（サーバーとブラウザの両方から使う） ──
-const str = { type: 'string' } as const;
-const en = (values: readonly string[]) => ({ type: 'string', enum: [...values] });
-const obj = (props: Record<string, unknown>) => ({
-  type: 'object',
-  properties: props,
-  required: Object.keys(props),
-  additionalProperties: false,
-});
 export const ITEM_JSON_SCHEMA = obj({
   motif: str,
   kind: en(ITEM_KINDS),
@@ -113,17 +106,7 @@ export const ITEM_JSON_SCHEMA = obj({
   deco: en(ITEM_DECOS),
 });
 
-const pickOf = <T extends string>(v: unknown, list: readonly T[], fallback: T): T =>
-  typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : fallback;
-function textOf(v: unknown, max: number, fallback: string): string {
-  if (typeof v !== 'string') return fallback;
-  const t = v.replace(/[\u0000-\u001f]/g, '').trim();
-  return t ? [...t].slice(0, max).join('') : fallback;
-}
-const colorOf = (v: unknown, fallback: string) =>
-  typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toLowerCase() : fallback;
-
-export const isItemKind = (v: unknown): v is ItemKind => typeof v === 'string' && (ITEM_KINDS as readonly string[]).includes(v);
+export const isItemKind = (v: unknown): v is ItemKind => (ITEM_KINDS as readonly unknown[]).includes(v);
 
 /** 受け取ったアイテムの設計図を、決まった形・長さ・選択肢にそろえる */
 export function sanitizeItemSpec(raw: any): ItemSpec {
@@ -165,6 +148,9 @@ export function localItemSpec(seed: string, colors: string[]): ItemSpec {
     bonus: 0,
   };
 }
+
+/** ほかの人のアイテムの総合力を受け取るとき、ありえる幅（92〜108）におさめる */
+export const clampItemPower = (power: number) => Math.max(92, Math.min(108, power));
 
 /** 写真の印から、アイテムの総合力（92〜108）とランクを決める。同じ写真なら毎回同じ */
 export function itemPower(spec: Pick<ItemSpec, 'bonus'>, seed: string): { power: number; rank: Rank } {

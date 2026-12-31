@@ -31,7 +31,7 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; npm run dev
 - **ブラウザの取り置き**（`firebase.json` の headers。2026-11-26 から）：ページ（index.html など）は毎回新しいかを確かめる（`no-cache`）。名前に印の入った `assets/` のファイルは、1年取っておく。前は1時間取っておかれ、出したあとスマホで古い画面のままのことがあった
 - **鍵**は Secret Manager：`OPENAI_API_KEY`（OpenAI の鍵）と `ALLOWED_EMAILS`（家族の Gmail。カンマ区切り。家族は作れる回数が多い）と `HIDDEN_RULE`（開発者だけが知る決まり。中身はここにも書かない）。**どれもリポジトリに書かない**
 - **ログイン**：**遊ぶのは Google でログインしてから**（2026-11-23 から。タイトルだけはログインなしで見られる）。**Google のアカウントならだれでも使える**（2026-11-22 から。それまでは家族だけ）
-- **歯止め**（`functions/src/index.ts`）：家族は一人一日30回、家族以外は一人一日10回、家族以外の全員を合わせて一日200回。同じ写真の2回目からは、取っておいた設計図を返すので数えない。OpenAI の側にも、使える金額の上限を置いてある
+- **歯止め**（`functions/src/store.ts`）：家族は一人一日30回、家族以外は一人一日10回、家族以外の全員を合わせて一日200回。同じ写真の2回目からは、取っておいた設計図を返すので数えない。OpenAI の側にも、使える金額の上限を置いてある
 - **ふたりで対戦**：Firestore の `rooms/main`（バトル）と `rooms/main/players/{uid}`（部屋にいる人。一人一枚）と `rooms/main/moves`（選んだ技）。ログインした人ならだれでも使えるが、ほかの人の分は書きかえられない（`firestore.rules`）。知らない人とも会うので、出すのはロボの名前だけ。写真は部屋に送らない
 - **ガレージ**（一人30体まで。家族は100体まで。上限は `/api/garage` でサーバーに聞く）：ログインしているときは Firestore の `users/{uid}/robots/{写真の印}`（ほかのスマホでも同じ）。入れるのはサーバー（`/api/robots`。数字はサーバーが計算し直す＝`server/garage.ts`）、見る・消すのは本人だけ。ログインしていないときは、このスマホの中（localStorage）。ログインしたとき、このスマホのロボを一度だけクラウドへ移す。ガレージがいっぱいなら、AI に読ませる前に止める（409）。手元（npm run dev）では、いつもこのスマホの中
 - **同じ写真なら同じロボ**：Firebase の上では、設計図を Firestore の `specs/` に取っておく（画面から Firestore は読めない＝`firestore.rules`）
@@ -85,12 +85,14 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:s
 | `server/items.ts` | 写真を OpenAI に読ませて、アイテム（武器か防具）の設計図を受け取る（2026-11-25） |
 | `server/garage.ts`・`server/rival.ts` | ガレージに入れるロボをサーバーで組み立て直す・勝ちの知らせを確かめる／だれかのロボとして送る形にする |
 | `vite.config.ts` | 開発サーバーに `/api/health`・`/api/analyze`・`/api/items`・`/api/fix-text`・`/api/rival`・`/api/ranking` を足している（鍵の読み込みもここ）。本番のファイルは、変わりにくい部品（3D・Firebase・React）を別のファイルに分ける |
-| `functions/src/index.ts` | Firebase の窓口（`/api/health`・`analyze`・`robots`・`robots/fix`・`robots/win`・`robots/equip`・`garage`・`rival`・`battle/start`・`battle/end`・`profile`・`ranking`・`items`）。ログインと一日の回数を確かめてから、`server/` の決まりを呼ぶ。`migrate.ts`＝本番のデータを一度だけ書き直す（2026-11-25 の経験値の表。終わったら消す） |
-| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`sfx.ts`＝効果音 |
-| `src/game/` | ゲームの決まり（画面と切り離した計算）。`battle.ts`＝バトル、`stats.ts`＝数値、`data.ts`＝スキル・特性・属性の表、`level.ts`＝レベルと経験値、`story.ts`＝章の中身、`progress.ts`＝ストーリーの進み具合（サーバーも使う）、`minions.ts`＝手下36体、`thinkers.ts`＝10章から先の人物、`cpu.ts`＝コンピュータの敵と考え方、`garage.ts`＝ガレージ（と戦績の読み書き）、`record.ts`＝戦績の決まり、`profile.ts`＝ニックネームの決まり、`ranking.ts`＝ランキングの並べ方、`items.ts`＝アイテム（武器と防具）の種類・持ち味・強さ（どれもサーバーも使う）、`itemBox.ts`＝アイテムの置き場 |
+| `server/common.ts` | ロボとアイテムの両方が使う部品（OpenAI の呼び方・写真の形の確かめ・取り置きの形） |
+| `functions/src/index.ts` | Firebase の窓口の入り口。ログインを確かめて、窓口の表（`/api/` のあとの名前 → 中身）から呼ぶ。`route.ts`＝窓口の形、`store.ts`＝Firestore の置き場所・設計図の取り置き・一日の回数 |
+| `functions/src/routes/` | 窓口の中身。`make.ts`＝写真から作る（`analyze`・`items`）、`robots.ts`＝ガレージのロボ（`robots`・`robots/fix`・`robots/equip`・`robots/win`・`garage`）、`battle.ts`＝戦績（`battle/start`・`battle/end`）、`others.ts`＝みんなのロボと戦績（`rival`・`ranking`・`profile`） |
+| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`local.ts`＝このスマホの中の読み書き、`sfx.ts`＝効果音 |
+| `src/game/` | ゲームの決まり（画面と切り離した計算）。`battle.ts`＝バトル、`stats.ts`＝数値、`data.ts`＝スキル・特性・属性の表、`level.ts`＝レベルと経験値、`story.ts`＝章の中身、`progress.ts`＝ストーリーの進み具合（サーバーも使う）、`minions.ts`＝手下36体、`thinkers.ts`＝10章から先の人物、`cpu.ts`＝コンピュータの敵と考え方、`garage.ts`＝ガレージ、`player.ts`＝プレイヤーの記録（進み具合・戦績・ニックネーム）の読み書き、`clean.ts`＝届いた設計図を決まった形にそろえる部品、`record.ts`＝戦績の決まり、`profile.ts`＝ニックネームの決まり、`ranking.ts`＝ランキングの並べ方、`items.ts`＝アイテム（武器と防具）の種類・持ち味・強さ（どれもサーバーも使う）、`itemBox.ts`＝アイテムの置き場 |
 | `src/three/` | 3D。`robot.ts`＝部品を組むロボとポーズ、`stage.ts`＝バトル場と演出、`effects.ts`＝光・ビーム・斬撃 |
-| `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`） |
-| `scripts/` | `sim.ts`＝釣り合いの確かめ（`npm run sim`）、`tune-minions.ts`＝手下の強さ合わせ（`npm run tune:minions`）、`battle-lib.ts`＝その二つの共通の部品、`check-kanji.mjs`＝習わない漢字の点検、`make-icons.mjs`＝ファビコンの PNG とシェアの画像（`public/og.png`）を作る（`npm run icons`。`npm run dev` を起こしてから） |
+| `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`）・いくつかの画面で使う小さな部品（`parts.tsx`） |
+| `scripts/` | `sim.ts`＝釣り合いの確かめ（`npm run sim`）、`tune-minions.ts`＝手下の強さ合わせ（`npm run tune:minions`）、`battle-lib.ts`＝その二つの共通の部品、`check-kanji.mjs`＝習わない漢字の点検、`compare.mjs`（と `compare/`）＝前のコミットといまのファイルが同じ動きかを、サーバーの窓口と勝率で比べる（`npm run check:same`。約30秒）、`make-icons.mjs`＝ファビコンの PNG とシェアの画像（`public/og.png`）を作る（`npm run icons`。`npm run dev` を起こしてから） |
 
 ### 決めたこと
 

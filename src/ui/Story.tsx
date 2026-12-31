@@ -5,7 +5,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Character, Element } from '../game/types';
-import { useGarage, useStory, type WinResult } from '../game/garage';
+import { useGarage } from '../game/garage';
+import { useStory } from '../game/player';
 import { useItemBox } from '../game/itemBox';
 import {
   BOSS_SLOT, CHAPTER_SIZE, CHAPTERS, chapterElements, chapterLevel, chapterOf, enemyAt, isOpen, nextSlot, reachOf,
@@ -13,28 +14,18 @@ import {
 } from '../game/story';
 import { FIRST_PERSON_CHAPTER } from '../game/thinkers';
 import type { BgmName } from '../lib/sfx';
-import { atLevel, BOSS_EXP_RATE, EXP_PER_WIN, levelOf } from '../game/level';
+import { atLevel, BOSS_EXP_RATE, EXP_PER_WIN, type WinResult } from '../game/level';
 import { buildFighter, type Loadout } from '../game/loadout';
 import { ELEMENT_INFO, strongAgainst } from '../game/data';
 import { Showcase } from './StageView';
 import { Battle } from './Battle';
+import { ElementChip } from './parts';
 
 // ストーリーの曲：人物の章（10章から先）は、手下が「探索クエスト」・ボスが「試練クエスト」（2026-11-28、持ち主の希望）。9章まではいつもの曲
 const storyBgm = (no: number, slot: number): BgmName =>
   no < FIRST_PERSON_CHAPTER ? 'battle' : slot === BOSS_SLOT ? 'trial' : 'explore';
 
-/** 属性の小さな札（色つき） */
-function ElementChips({ list }: { list: Element[] }) {
-  return (
-    <>
-      {list.map((e) => (
-        <span key={e} className="chip el" style={{ '--el': ELEMENT_INFO[e].color } as CSSProperties}>
-          {ELEMENT_INFO[e].label}
-        </span>
-      ))}
-    </>
-  );
-}
+const ElementChips = ({ list }: { list: Element[] }) => list.map((e) => <ElementChip key={e} e={e} />);
 
 function chapterState(p: StoryProgress, no: number) {
   if (!isOpen(p, no)) return { label: 'まだ', cls: 'locked' };
@@ -132,7 +123,7 @@ export function ChapterView({
           <ElementChips list={strongAgainst(ch.boss.spec.element)} />
         </div>
         <div className="slot-list">
-          {[0, 1, 2, 3, 4].map((slot) => {
+          {Array.from({ length: CHAPTER_SIZE }, (_, slot) => {
             const e = enemyAt(no, slot)!;
             const done = cleared || slot < reach; // 倒したことのある敵
             const cls = done ? 'done' : slot === reach ? 'next' : 'later';

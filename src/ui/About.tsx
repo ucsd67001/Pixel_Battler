@@ -3,8 +3,8 @@
 // 属性・コマンド・レベルの説明は、glossary.ts と data.ts から読む（決まりを変えたとき、説明がずれないように）。
 // 特別な写真のことは書かない。画面の言葉は小学校で習う漢字だけ（npm run check:kanji）。
 
-import type { CSSProperties, ReactNode } from 'react';
-import { ELEMENT_INFO, matchup } from '../game/data';
+import type { ReactNode } from 'react';
+import { matchup } from '../game/data';
 import { GLOSSARY } from '../game/glossary';
 import { CHAPTERS } from '../game/story';
 import { CHAPTER_SIZE } from '../game/progress';
@@ -13,14 +13,7 @@ import type { Element } from '../game/types';
 import { ITEM_KINDS, ITEM_TABLE } from '../game/items';
 import { STAR_LABEL, type Stars } from '../game/fusion';
 import { Showcase } from './StageView';
-
-function El({ e }: { e: Element }) {
-  return (
-    <span className="chip el" style={{ '--el': ELEMENT_INFO[e].color } as CSSProperties}>
-      {ELEMENT_INFO[e].label}
-    </span>
-  );
-}
+import { ElementChip } from './parts';
 
 /** 4すくみの輪：水から順に「強い相手」をたどって、もとにもどるまで */
 function cycle(start: Element): Element[] {
@@ -181,17 +174,17 @@ export function About({ onBack }: { onBack: () => void }) {
           <div className="about-ring">
             {ring.map((e) => (
               <span key={e} className="about-ring-item">
-                <El e={e} />
+                <ElementChip e={e} />
                 <span className="about-arrow">▶</span>
               </span>
             ))}
-            <El e={ring[0]} />
+            <ElementChip e={ring[0]} />
           </div>
           <p className="page-note">矢印の先の属性に強い。水は火を消す。風は火をあおって、かえって大きくしてしまう。風は土や岩をけずる。土は水をせき止めて、すいこむ。</p>
           <div className="about-ring">
-            <El e="light" />
+            <ElementChip e="light" />
             <span className="about-arrow">◀▶</span>
-            <El e="dark" />
+            <ElementChip e="dark" />
           </div>
           <p className="page-note">光と夜は、おたがいに強い（どちらも 1.3倍）。</p>
         </Section>

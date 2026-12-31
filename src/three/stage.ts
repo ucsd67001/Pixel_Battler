@@ -1,4 +1,4 @@
-// バトルフィールド（と、キャラ紹介の台座）。three.js の描画と、動きの演出をまとめる。
+// バトルフィールド（と、ロボ紹介の台座）。three.js の描画と、動きの演出をまとめる。
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -198,7 +198,7 @@ export class Stage {
     return pts;
   }
 
-  // ── キャラを置く ──
+  // ── ロボを置く ──
   private clearRobots() {
     this.robots.forEach((r) => {
       if (r) {

@@ -28,6 +28,9 @@ export const DAILY_RECORDS = 300;
 /** 整理券が使えるあいだ（これより長いバトルは無いので、古い整理券は使えない） */
 export const TICKET_LIFE_MS = 2 * 60 * 60 * 1000;
 
+/** ふたりで対戦の部屋で、「いるよ」の知らせがこれより長く無い人は、いないことにする（画面とサーバーで同じ） */
+export const ROOM_STALE_MS = 60 * 1000;
+
 const count = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 ? (n as number) : 0);
 const readWL = (x: any): WinLose => ({ win: count(x?.win), lose: count(x?.lose), draw: count(x?.draw) });
 

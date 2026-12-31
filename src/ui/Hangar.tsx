@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import type { Character } from '../game/types';
 import { useGarage } from '../game/garage';
 import { ELEMENT_INFO } from '../game/data';
@@ -9,6 +9,7 @@ import { useItemBox } from '../game/itemBox';
 import { BattlePrep, useLoadout } from './BattlePrep';
 import type { Loadout } from '../game/loadout';
 import { RosterTools, useRosterView } from './RobotRoster';
+import { RosterItem } from './parts';
 
 // ガレージの画面。pick のときは「コンピュータと対戦」の、戦うロボを選ぶ画面として使う（消すボタンは出さない）。
 // 戦う前に「どうやって戦う？」（そのまま・アイテム・合体）を選ぶ（BattlePrep。2026-11-29）。
@@ -105,19 +106,16 @@ export function Hangar({
               {/* key：並べかえ・しぼりこみを変えたら、列を左はしにもどす */}
               <div className="roster" key={`${view.sort}-${view.filter}`}>
                 {view.shown.map((c) => (
-                  <button
+                  <RosterItem
                     key={c.seed}
-                    className={`roster-item${sel?.seed === c.seed ? ' on' : ''}`}
-                    style={{ '--el': ELEMENT_INFO[c.spec.element].color } as CSSProperties}
+                    thumb={c.thumb}
+                    name={c.spec.name}
+                    sub={`Lv${levelOf(c)}`}
+                    rank={c.rank}
+                    color={ELEMENT_INFO[c.spec.element].color}
+                    on={sel?.seed === c.seed}
                     onClick={() => setSel(c)}
-                  >
-                    {c.thumb ? <img src={c.thumb} alt="" /> : <span className="noimg" />}
-                    <span className="roster-name">
-                      {c.spec.name}
-                      <small>Lv{levelOf(c)}</small>
-                    </span>
-                    <span className={`rank mini rank-${c.rank}`}>{c.rank}</span>
-                  </button>
+                  />
                 ))}
               </div>
             </div>

@@ -2,6 +2,7 @@
 // ログインしているときは、クラウドのガレージ（garage.ts）を使い、ここにあるロボは一度だけクラウドへ移す。
 
 import type { Character } from './types';
+import { readLocalList, writeLocalList } from '../lib/local';
 
 const KEY = 'snapgear.hangar.v1';
 export const GARAGE_LIMIT = 30; // ガレージに入れられるロボの数（クラウドも、このスマホも。サーバーも、これを使う）
@@ -9,28 +10,8 @@ export const GARAGE_LIMIT = 30; // ガレージに入れられるロボの数（
 export const garageFullMsg = (limit: number = GARAGE_LIMIT) =>
   `ガレージが いっぱいです（${limit}体まで）。ガレージで どれかを消してから、作ってください。`;
 
-export function loadHangar(): Character[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const list = raw ? (JSON.parse(raw) as Character[]) : [];
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-
-function save(list: Character[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // 容量があふれたら、写真の縮小画像を外して入れ直す
-    try {
-      localStorage.setItem(KEY, JSON.stringify(list.map((c) => ({ ...c, thumb: undefined }))));
-    } catch {
-      /* 保存できなくても遊べる */
-    }
-  }
-}
+export const loadHangar = () => readLocalList<Character>(KEY);
+const save = (list: Character[]) => writeLocalList(KEY, list);
 
 export function saveCharacter(c: Character) {
   const list = loadHangar().filter((x) => x.seed !== c.seed);

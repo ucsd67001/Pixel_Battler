@@ -10,11 +10,10 @@ import { isHash, sanitizeSpec } from '../src/game/spec';
 import type { Character, CharacterSpec } from '../src/game/types';
 import { BOSS_SLOT, MAX_CHAPTER } from '../src/game/progress';
 import { GARAGE_LIMIT } from '../src/game/storage';
+import { readThumb } from './common';
 
 export const FAMILY_GARAGE_LIMIT = 100; // 家族（ALLOWED_EMAILS）は100体まで（2026-11-23 から）
 export const garageLimit = (family: boolean) => (family ? FAMILY_GARAGE_LIMIT : GARAGE_LIMIT);
-const THUMB = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
-const THUMB_MAX = 120_000; // 縮小画像（160ピクセル）はふつう 10KB ほど
 const OLDEST = Date.UTC(2026, 0, 1);
 
 export interface RobotInput {
@@ -30,11 +29,10 @@ export function readRobotInput(body: any): RobotInput | null {
   const b = body ?? {};
   const hash = String(b.hash ?? '');
   if (!isHash(hash)) return null;
-  const thumb = typeof b.thumb === 'string' && b.thumb.length <= THUMB_MAX && THUMB.test(b.thumb) ? b.thumb : undefined;
   const source = b.source === 'local' ? 'local' : 'ai';
   const at = Number(b.createdAt);
   const createdAt = Number.isFinite(at) && at >= OLDEST && at <= Date.now() ? at : undefined;
-  return { hash, thumb, spec: b.spec, source, createdAt };
+  return { hash, thumb: readThumb(b.thumb), spec: b.spec, source, createdAt };
 }
 
 /** 保存するロボを組み立てる。cached＝サーバーに取っておいた AI の設計図 */

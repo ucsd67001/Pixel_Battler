@@ -2,9 +2,11 @@ import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeImage, refreshText, type SpecCache } from './server/analyze';
-import { analyzeItem, readItemInput, type ItemCache } from './server/items';
-import { buildItem, localItemSpec, type Item, type ItemSpec } from './src/game/items';
+import { analyzeImage, refreshText } from './server/analyze';
+import { errText, type Cache } from './server/common';
+import { makeItem, readItemInput } from './server/items';
+import { buildItem, type ItemSpec } from './src/game/items';
+import type { CharacterSpec } from './src/game/types';
 import { sanitizeSpec } from './src/game/spec';
 import { toRival, toRivalItem } from './server/rival';
 import { buildRanking, type RawPlayer, type RawRobot } from './src/game/ranking';
@@ -41,34 +43,33 @@ function readBody(req: Connect.IncomingMessage, limit: number): Promise<string> 
   });
 }
 
+/** 設計図の取り置き（手元のフォルダ）。all＝入っている名前、seedOf＝その名前から作る、写真の印の代わり */
+function specFiles<T>(folder: string) {
+  const dir = path.resolve(process.cwd(), folder);
+  const file = (key: string) => path.join(dir, `${key}.json`);
+  const cache: Cache<T> = {
+    async get(key) {
+      return fs.existsSync(file(key)) ? JSON.parse(fs.readFileSync(file(key), 'utf8')) : null;
+    },
+    async set(key, spec) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(file(key), JSON.stringify(spec, null, 2), 'utf8');
+    },
+  };
+  return {
+    cache,
+    all: () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')) : []),
+    read: (name: string) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as T,
+  };
+}
+const seedOf = (name: string) => createHash('sha256').update(name).digest('hex');
+
 function apiPlugin(env: Record<string, string>): Plugin {
   const apiKey = readKey(env);
   const model = env.GAME_MODEL || 'gpt-6-luna';
-  const cacheDir = path.resolve(process.cwd(), '.cache/specs');
-  // 手元では、設計図をファイルに取っておく
-  const cache: SpecCache = {
-    async get(hash) {
-      const f = path.join(cacheDir, `${hash}.json`);
-      return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
-    },
-    async set(hash, spec) {
-      fs.mkdirSync(cacheDir, { recursive: true });
-      fs.writeFileSync(path.join(cacheDir, `${hash}.json`), JSON.stringify(spec, null, 2), 'utf8');
-    },
-  };
-
-  // アイテムの設計図は、別の場所に取っておく（.cache/specs はロボだけ。rival と ranking が、ロボの設計図として読むため）
-  const itemDir = path.resolve(process.cwd(), '.cache/items');
-  const itemCache: ItemCache = {
-    async get(key) {
-      const f = path.join(itemDir, `${key}.json`);
-      return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
-    },
-    async set(key, spec) {
-      fs.mkdirSync(itemDir, { recursive: true });
-      fs.writeFileSync(path.join(itemDir, `${key}.json`), JSON.stringify(spec, null, 2), 'utf8');
-    },
-  };
+  // 手元では、設計図をファイルに取っておく。ロボとアイテムは、別の場所に（rival と ranking が、ロボの設計図として全部読むため）
+  const robotFiles = specFiles<CharacterSpec>('.cache/specs');
+  const itemFiles = specFiles<ItemSpec>('.cache/items');
 
   const send = (res: any, status: number, data: unknown) => {
     res.statusCode = status;
@@ -78,85 +79,63 @@ function apiPlugin(env: Record<string, string>): Plugin {
 
   const health: Connect.NextHandleFunction = (_req, res) => send(res, 200, { ai: !!apiKey, model, auth: false });
 
-  const analyze: Connect.NextHandleFunction = async (req, res) => {
-    if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  // 窓口の決まった形：POST だけ受ける・失敗したら理由を返す
+  const post =
+    (f: (req: Connect.IncomingMessage, res: any) => unknown): Connect.NextHandleFunction =>
+    async (req, res) => {
+      if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+      try {
+        await f(req, res);
+      } catch (e) {
+        send(res, 500, { error: errText(e) });
+      }
+    };
+
+  const analyze = post(async (req, res) => {
     if (!apiKey) return send(res, 503, { error: 'no api key' });
-    try {
-      const body = JSON.parse(await readBody(req, 6 * 1024 * 1024));
-      const result = await analyzeImage(String(body.image ?? ''), String(body.hash ?? ''), {
-        apiKey,
-        model,
-        cache,
-        hiddenRule: env.HIDDEN_RULE, // 手元で試すときだけ（.env か、起動するときの環境変数）
-      });
-      console.log(`[analyze] ${result.spec.motif} → ${result.spec.name}（${result.model}）`);
-      send(res, 200, result);
-    } catch (e) {
-      send(res, 500, { error: String((e as Error).message).slice(0, 200) });
-    }
-  };
+    const body = JSON.parse(await readBody(req, 6 * 1024 * 1024));
+    const result = await analyzeImage(String(body.image ?? ''), String(body.hash ?? ''), {
+      apiKey,
+      model,
+      cache: robotFiles.cache,
+      hiddenRule: env.HIDDEN_RULE, // 手元で試すときだけ（.env か、起動するときの環境変数）
+    });
+    console.log(`[analyze] ${result.spec.motif} → ${result.spec.name}（${result.model}）`);
+    send(res, 200, result);
+  });
 
   // 写真からアイテムを作る（手元では、作ったアイテムを返すだけ。入れるのは画面＝このスマホの中。本番はサーバーが置き場に入れる）
-  const items: Connect.NextHandleFunction = async (req, res) => {
-    if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-    try {
-      const inp = readItemInput(JSON.parse(await readBody(req, 6 * 1024 * 1024)));
-      if (!inp) return send(res, 400, { error: 'bad item' });
-      let spec: ItemSpec;
-      let source: Item['source'] = 'ai';
-      try {
-        if (!apiKey) throw new Error('no api key');
-        spec = (await analyzeItem(inp.image, inp.hash, { apiKey, model, cache: itemCache })).spec;
-      } catch (e) {
-        console.warn(`[item] 写真の色から：${String((e as Error).message).slice(0, 200)}`);
-        spec = localItemSpec(inp.hash, inp.colors);
-        source = 'local';
-      }
-      const item = buildItem(spec, inp.hash, source, inp.thumb);
-      console.log(`[item] ${spec.motif} → ${spec.name}（${spec.kind}・${item.rank}・${source}）`);
-      send(res, 200, { item });
-    } catch (e) {
-      send(res, 500, { error: String((e as Error).message).slice(0, 200) });
-    }
-  };
+  const items = post(async (req, res) => {
+    const inp = readItemInput(JSON.parse(await readBody(req, 6 * 1024 * 1024)));
+    if (!inp) return send(res, 400, { error: 'bad item' });
+    send(res, 200, { item: await makeItem(inp, { apiKey: apiKey ?? '', model, cache: itemFiles.cache }) });
+  });
 
   // 手元のガレージ（このスマホの中）のロボの文から、習わない漢字を取りのぞく。設計図を受け取り、直した設計図を返す
-  const fixText: Connect.NextHandleFunction = async (req, res) => {
-    if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  const fixText = post(async (req, res) => {
     if (!apiKey) return send(res, 503, { error: 'no api key' });
-    try {
-      const body = JSON.parse(await readBody(req, 64 * 1024));
-      const spec = await refreshText(sanitizeSpec(body.spec), { apiKey, model });
-      send(res, 200, { spec });
-    } catch (e) {
-      send(res, 500, { error: String((e as Error).message).slice(0, 200) });
-    }
-  };
+    const body = JSON.parse(await readBody(req, 64 * 1024));
+    send(res, 200, { spec: await refreshText(sanitizeSpec(body.spec), { apiKey, model }) });
+  });
 
   // ほかの人のロボを敵に出すしくみを、手元で試すため：取り置きの設計図から一体を選んで返す
-  const rival: Connect.NextHandleFunction = (req, res) => {
-    if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-    const files = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter((f) => f.endsWith('.json')) : [];
-    if (!files.length) return send(res, 200, { robot: null });
-    const f = files[Math.floor(Math.random() * files.length)];
-    const spec = JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8'));
-    const seed = createHash('sha256').update(f).digest('hex');
-    const robot = toRival({ seed, spec });
+  const rival = post((_req, res) => {
+    const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+    const f = pick(robotFiles.all());
+    if (!f) return send(res, 200, { robot: null });
+    const robot = toRival({ seed: seedOf(f), spec: robotFiles.read(f) });
     // 半分は、取り置きのアイテムを一つ持たせる（本番は、持ち主が持たせているアイテム）
-    const items = fs.existsSync(itemDir) ? fs.readdirSync(itemDir).filter((x) => x.endsWith('.json')) : [];
-    if (robot && items.length && Math.random() < 0.5) {
-      const x = items[Math.floor(Math.random() * items.length)];
-      const ispec = JSON.parse(fs.readFileSync(path.join(itemDir, x), 'utf8')) as ItemSpec;
-      const item = toRivalItem(buildItem(ispec, createHash('sha256').update(x).digest('hex'), 'ai'));
+    const x = pick(itemFiles.all());
+    if (robot && x && Math.random() < 0.5) {
+      const item = toRivalItem(buildItem(itemFiles.read(x), seedOf(x), 'ai'));
       if (item) robot.item = item;
     }
     send(res, 200, { robot });
-  };
+  });
 
   // ランキングの画面を手元で試すため：取り置きの設計図から、見本のランキングを作って返す（数はでたらめ。本番は /api/ranking）
-  const ranking: Connect.NextHandleFunction = (req, res) => {
-    if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-    const files = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter((f) => f.endsWith('.json')).slice(0, 25) : [];
+  const ranking = post((_req, res) => {
+    const files = robotFiles.all().slice(0, 25);
     const names = ['ロボマスター', 'たろう☆', 'ねこパンチ', 'ほしぞら', 'Robo12', 'かぜのこ', 'はやて', 'ミライ'];
     const players: RawPlayer[] = names.map((nickname, i) => ({
       uid: i === 0 ? 'me' : `p${i}`,
@@ -170,8 +149,7 @@ function apiPlugin(env: Record<string, string>): Plugin {
     players.push({ uid: 'nonick', nickname: '', cpuWins: 99, roomWins: 9, cleared: 9, next: 0, storyAt: 0 }); // ニックネームが無い人は出ない
     const robots: RawRobot[] = [];
     files.forEach((f, i) => {
-      const seed = createHash('sha256').update(f).digest('hex');
-      const shown = toRival({ seed, spec: JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8')) });
+      const shown = toRival({ seed: seedOf(f), spec: robotFiles.read(f) });
       if (!shown) return;
       robots.push({
         uid: i % 4 === 0 ? 'me' : i % 3 === 0 ? 'nonick' : `p${(i % 7) + 1}`,
@@ -187,7 +165,7 @@ function apiPlugin(env: Record<string, string>): Plugin {
       });
     });
     send(res, 200, buildRanking(players, robots, 'me'));
-  };
+  });
 
   const mount = (m: Connect.Server) => {
     m.use('/api/health', health);

@@ -4,7 +4,8 @@
 // ニックネームを決める・変えるのも、ここ（2026-11-25）。
 
 import { useState, type CSSProperties } from 'react';
-import { NicknameError, useGarage, useNickname, useStats, useStory } from '../game/garage';
+import { useGarage } from '../game/garage';
+import { NicknameError, useNickname, useStats, useStory } from '../game/player';
 import { NICK_MAX } from '../game/profile';
 import { CHAPTERS } from '../game/story';
 import { BOSS_SLOT } from '../game/progress';
@@ -156,7 +157,7 @@ export function MyPage({ onBack }: { onBack: () => void }) {
               </div>
             </div>
           )}
-          <p className="page-note">戦績は、11月25日から数えています（それより前の勝ち負けは入っていません）。とちゅうでぬけたバトルは数えません。</p>
+          <p className="page-note">戦績は、2026年11月25日から数えています（それより前の勝ち負けは入っていません）。とちゅうでぬけたバトルは数えません。</p>
         </section>
 
         <section className="page-sec">

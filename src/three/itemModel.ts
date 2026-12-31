@@ -7,7 +7,6 @@
 //   ・武器は、手のところを原点に +z へのびる形で作る（前の「もとの武器」と同じ向き）
 
 import * as THREE from 'three';
-import type { Form } from '../game/types';
 import type { ItemSpec } from '../game/items';
 import type { Kit } from './robot';
 
@@ -262,7 +261,6 @@ function buildHelmetItem(k: Kit, m: IM, spec: ItemSpec, r: number, cap = 0.5) {
  */
 export function attachItem(k: Kit, mounts: ItemMounts, spec: ItemSpec): Built {
   const m = itemMats(k, spec);
-  const form: Form = mounts.form;
   const kind = spec.kind;
   const weapon = kind === 'sword' || kind === 'axe' || kind === 'spear' || kind === 'gun' || kind === 'staff';
 

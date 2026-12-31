@@ -7,20 +7,14 @@ import { SKILL_KINDS, TRAITS, type CharacterSpec } from '../src/game/types';
 import { isHash, sanitizeSpec, SPEC_JSON_SCHEMA } from '../src/game/spec';
 import { hardKanji, specHardKanji } from '../src/game/kanji';
 import { SKILL_TABLE, TRAIT_TABLE, ULT_TABLE } from '../src/game/data';
+import { chat, chatAny, errText, isImage, modelsFor, photoMessages, textSchema, type AiOptions, type Cache } from './common';
 
 // 指示を大きく変えたら上げる（同じ写真でも、前の指示で作った設計図を返さないため）
 const CACHE_VERSION = 'k2';
 export const cacheKey = (hash: string) => `${CACHE_VERSION}_${hash}`;
 
-export interface SpecCache {
-  get(hash: string): Promise<unknown | null>;
-  set(hash: string, spec: CharacterSpec): Promise<void>;
-}
-
-export interface AnalyzeOptions {
-  apiKey: string;
-  model: string;
-  cache: SpecCache;
+export interface AnalyzeOptions extends AiOptions {
+  cache: Cache<CharacterSpec>;
   // 開発者だけが知る決まり（どんな写真なら bonus を 1 にするか）。鍵の置き場から渡す。無ければ、いつも 0
   hiddenRule?: string;
 }
@@ -72,62 +66,8 @@ const SYSTEM_PROMPT = `あなたは、写真から「オリジナルのSDロボ�
 
 const USER_PROMPT = 'この写真から、ロボを一体設計してください。';
 
-const REASONING = /^(gpt-5|gpt-6|o1|o3|o4)/;
-
-/** 予備のモデル。決めたモデルで失敗したら、こちらでもう一度ためす */
-const BACKUP_MODEL = 'gpt-4.1-mini';
-/** ためす順のモデル（決めたモデル → 予備） */
-export const modelsFor = (model: string) => (model === BACKUP_MODEL ? [model] : [model, BACKUP_MODEL]);
-
-async function callOpenAI(image: string, model: string, apiKey: string, rule: string, avoid: string[] = []): Promise<unknown> {
-  const text = avoid.length
-    ? `${USER_PROMPT}\n注意：「${avoid.join('」「')}」は小学校で習わない漢字なので、使わないでください（ひらがなかカタカナにするか、やさしい言葉に言いかえる）。`
-    : USER_PROMPT;
-  return chat(model, apiKey, 'character_spec', SPEC_JSON_SCHEMA, [
-    { role: 'system', content: `${SYSTEM_PROMPT}
-
-${rule}` },
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text },
-        { type: 'image_url', image_url: { url: image, detail: 'low' } },
-      ],
-    },
-  ]);
-}
-
-export async function chat(model: string, apiKey: string, name: string, schema: unknown, messages: unknown[]): Promise<unknown> {
-  const body: Record<string, unknown> = {
-    model,
-    messages,
-    response_format: {
-      type: 'json_schema',
-      json_schema: { name, strict: true, schema },
-    },
-  };
-  // 新しい世代のモデルは指定の名前が違う（GEMu の llm_params.py と同じ読み替え）
-  if (REASONING.test(model)) {
-    body.max_completion_tokens = 2000;
-    body.reasoning_effort = 'none';
-  } else {
-    body.max_tokens = 1500;
-    body.temperature = 0.9;
-  }
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 300);
-    throw new Error(`OpenAI HTTP ${res.status}: ${detail}`);
-  }
-  const data: any = await res.json();
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error('OpenAI returned empty content');
-  return JSON.parse(content);
-}
+const callOpenAI = (image: string, model: string, apiKey: string, rule: string, avoid?: string[]) =>
+  chat(model, apiKey, 'character_spec', SPEC_JSON_SCHEMA, photoMessages(`${SYSTEM_PROMPT}\n\n${rule}`, USER_PROMPT, image, avoid));
 
 // ── 文だけの書き直し（写真は送らない） ──
 // 写真から作り直しても、小学校で習わない漢字が残ることがある。そのときは、画面に出る文だけを AI に渡して、
@@ -136,12 +76,7 @@ export async function chat(model: string, apiKey: string, name: string, schema: 
 
 const TEXT_FIELDS = ['motif', 'name', 'title', 'description', 'skill_name', 'skill_description', 'ultimate_name', 'ultimate_description', 'shout'] as const;
 type TextFields = Record<(typeof TEXT_FIELDS)[number], string>;
-const TEXT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...TEXT_FIELDS],
-  properties: Object.fromEntries(TEXT_FIELDS.map((k) => [k, { type: 'string' }])),
-};
+const TEXT_SCHEMA = textSchema(TEXT_FIELDS);
 
 const FIX_PROMPT = `あなたは、小学6年生が遊ぶゲームの文を、やさしく直す係です。
 ロボの紹介の文の中に、小学校で習わない漢字が入っています。その字を使わないように書き直してください。
@@ -187,12 +122,7 @@ function withText(s: CharacterSpec, raw: any): CharacterSpec {
 // 名前（name）と motif は変えない（遊ぶ子が覚えている名前で、体つきもこの二つから決まるため）。
 
 const BARE_FIELDS = ['title', 'description', 'skill_name', 'skill_description', 'ultimate_name', 'ultimate_description', 'shout'] as const;
-const BARE_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...BARE_FIELDS],
-  properties: Object.fromEntries(BARE_FIELDS.map((k) => [k, { type: 'string' }])),
-};
+const BARE_SCHEMA = textSchema(BARE_FIELDS);
 
 const BARE_PROMPT = `あなたは、小学6年生が遊ぶロボのゲームの文を直す係です。
 このゲームでは、ロボは武器を持たず、素手で戦うことになりました（こぶし・キック・体当たり・チョップ・体から出す光やほのお・エネルギーなど）。
@@ -231,8 +161,7 @@ const hasWeaponWords = (s: CharacterSpec) => weaponWordsOf(Object.values(bareTex
  * 文を、素手で戦うロボの文に書き直す。武器の言葉が入っている文だけを AI に直してもらい、
  * それでも残っていたら、その言葉を名指しして、もう一度だけ。書き直せたら bare: 1 をつける。AI につながらなければ、元のまま
  */
-async function rewriteBare(spec: CharacterSpec, opt: { apiKey: string; model: string }): Promise<CharacterSpec> {
-  const models = modelsFor(opt.model);
+async function rewriteBare(spec: CharacterSpec, opt: AiOptions): Promise<CharacterSpec> {
   const sk = SKILL_TABLE[spec.skill.kind];
   const info = [
     `ロボの名前：${spec.name}（写真のモチーフ：${spec.motif}）`,
@@ -244,21 +173,13 @@ async function rewriteBare(spec: CharacterSpec, opt: { apiKey: string; model: st
   for (let round = 0; round < 2; round++) {
     const words = weaponWordsOf(Object.values(bareTextOf(cur)).join(' '));
     if (!words.length) break;
-    let raw: any = null;
-    for (const model of models) {
-      try {
-        raw = await chat(model, opt.apiKey, 'robot_bare_text', BARE_SCHEMA, [
-          { role: 'system', content: BARE_PROMPT },
-          {
-            role: 'user',
-            content: `${info}\n武器の言葉：「${words.join('」「')}」（この言葉を使わない）\n直す文（JSON）：\n${JSON.stringify(bareTextOf(cur), null, 1)}`,
-          },
-        ]);
-        break;
-      } catch (e) {
-        console.warn(`[bareText] ${model} failed: ${String((e as Error).message).slice(0, 200)}`);
-      }
-    }
+    const raw = await chatAny('bareText', opt, 'robot_bare_text', BARE_SCHEMA, [
+      { role: 'system', content: BARE_PROMPT },
+      {
+        role: 'user',
+        content: `${info}\n武器の言葉：「${words.join('」「')}」（この言葉を使わない）\n直す文（JSON）：\n${JSON.stringify(bareTextOf(cur), null, 1)}`,
+      },
+    ]);
     if (!raw) break;
     done = true;
     const t = { ...bareTextOf(cur) };
@@ -281,7 +202,7 @@ async function rewriteBare(spec: CharacterSpec, opt: { apiKey: string; model: st
  *   ② 小学校で習わない漢字が残っていれば、取りのぞく
  * 強さ・見た目・名前は変えない（名前は、習わない漢字が入っているときだけ）。
  */
-export async function refreshText(spec: CharacterSpec, opt: { apiKey: string; model: string }): Promise<CharacterSpec> {
+export async function refreshText(spec: CharacterSpec, opt: AiOptions): Promise<CharacterSpec> {
   let s = spec;
   if (!s.bare && !hasWeaponWords(s)) s = { ...s, bare: 1 }; // 武器の言葉が無ければ、そのまま（AI は呼ばない）
   if (!s.bare) {
@@ -298,26 +219,17 @@ export async function refreshText(spec: CharacterSpec, opt: { apiKey: string; mo
  * 画面に出る文から、小学校で習わない漢字を取りのぞく（文だけを AI に書き直してもらう。最大2回）。
  * いちばん習わない字が少なかったものを返す。直せなければ、元のまま。
  */
-export async function fixSpecText(spec: CharacterSpec, opt: { apiKey: string; model: string }): Promise<CharacterSpec> {
+export async function fixSpecText(spec: CharacterSpec, opt: AiOptions): Promise<CharacterSpec> {
   let best = spec;
   let hard = specHardKanji(spec);
-  const models = modelsFor(opt.model);
   for (let round = 0; round < 2 && hard.length; round++) {
-    let raw: unknown = null;
-    for (const model of models) {
-      try {
-        raw = await chat(model, opt.apiKey, 'robot_text', TEXT_SCHEMA, [
-          { role: 'system', content: FIX_PROMPT },
-          {
-            role: 'user',
-            content: `習わない漢字：「${hard.join('」「')}」\n直す文（JSON）：\n${JSON.stringify(textOf(best), null, 1)}`,
-          },
-        ]);
-        break;
-      } catch (e) {
-        console.warn(`[fixText] ${model} failed: ${String((e as Error).message).slice(0, 200)}`);
-      }
-    }
+    const raw = await chatAny('fixText', opt, 'robot_text', TEXT_SCHEMA, [
+      { role: 'system', content: FIX_PROMPT },
+      {
+        role: 'user',
+        content: `習わない漢字：「${hard.join('」「')}」\n直す文（JSON）：\n${JSON.stringify(textOf(best), null, 1)}`,
+      },
+    ]);
     if (!raw) break;
     const next = withText(best, raw);
     const left = specHardKanji(next);
@@ -332,16 +244,15 @@ export async function fixSpecText(spec: CharacterSpec, opt: { apiKey: string; mo
 
 export async function analyzeImage(image: string, hash: string, opt: AnalyzeOptions): Promise<AnalyzeResult> {
   if (!isHash(hash)) throw new Error('bad hash');
-  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new Error('bad image');
+  if (!isImage(image)) throw new Error('bad image');
 
   // 同じ写真には、同じ設計図を返す
   const hit = await opt.cache.get(cacheKey(hash)).catch(() => null);
   if (hit) return { spec: sanitizeSpec(hit), cached: true, model: 'cache' };
 
   const rule = opt.hiddenRule?.trim() || '- bonus：いつも 0 にする。';
-  const models = modelsFor(opt.model);
   let lastError: unknown = null;
-  for (const model of models) {
+  for (const model of modelsFor(opt.model)) {
     try {
       let spec = sanitizeSpec(await callOpenAI(image, model, opt.apiKey, rule));
       // 小学校で習わない漢字が入っていたら、その字を名指しして一度だけ作り直す（指示だけでは守られないことがある）
@@ -352,7 +263,7 @@ export async function analyzeImage(image: string, hash: string, opt: AnalyzeOpti
           const again = sanitizeSpec(await callOpenAI(image, model, opt.apiKey, rule, hard));
           if (specHardKanji(again).length < hard.length) spec = again;
         } catch (e) {
-          console.warn(`[analyze] 作り直しに失敗：${String((e as Error).message).slice(0, 200)}`);
+          console.warn(`[analyze] 作り直しに失敗：${errText(e)}`);
         }
         // それでも残っていたら、文だけを書き直してもらう
         if (specHardKanji(spec).length) spec = await fixSpecText(spec, { apiKey: opt.apiKey, model }).catch(() => spec);
@@ -364,11 +275,11 @@ export async function analyzeImage(image: string, hash: string, opt: AnalyzeOpti
         if (specHardKanji(spec).length) spec = await fixSpecText(spec, { apiKey: opt.apiKey, model }).catch(() => spec);
       }
       spec = { ...spec, bare: 1 };
-      await opt.cache.set(cacheKey(hash), spec).catch((e) => console.warn(`[analyze] cache: ${String(e).slice(0, 200)}`));
+      await opt.cache.set(cacheKey(hash), spec).catch((e) => console.warn(`[analyze] cache: ${errText(e)}`));
       return { spec, cached: false, model };
     } catch (e) {
       lastError = e;
-      console.warn(`[analyze] ${model} failed: ${String((e as Error).message).slice(0, 300)}`);
+      console.warn(`[analyze] ${model} failed: ${errText(e, 300)}`);
     }
   }
   throw lastError ?? new Error('analyze failed');

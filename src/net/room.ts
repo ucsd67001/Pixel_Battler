@@ -14,6 +14,7 @@
 
 import type { ActionType } from '../game/battle';
 import { withoutGrowth } from '../game/level';
+import { ROOM_STALE_MS } from '../game/record';
 import { sanitizeSpec } from '../game/spec';
 import { buildCharacter } from '../game/stats';
 import { buildItem, gearOf, sanitizeItemSpec, withItem, type Item } from '../game/items';
@@ -24,7 +25,6 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, type Firestore,
 } from 'firebase/firestore';
 
-export const STALE_MS = 60_000; // これより長く「いるよ」が無い人は、いないことにする
 const BEAT_MS = 8_000;
 const START_FRESH_MS = 120_000; // これより古いバトルの始まりには、飛びこまない
 
@@ -65,7 +65,7 @@ interface RawRoom {
 // ── 部屋の決まり（Firestore でも、手元の試しでも同じ） ──
 function normalize(raw: RawRoom, now = Date.now()): RoomState {
   const players = Object.entries(raw.players ?? {})
-    .filter(([, p]) => p && p.char && p.name && now - (p.seen ?? 0) < STALE_MS)
+    .filter(([, p]) => p && p.char && p.name && now - (p.seen ?? 0) < ROOM_STALE_MS)
     .map(([uid, p]) => ({ uid, ...(p as Omit<RoomPlayer, 'uid'>) }))
     .sort((a, b) => a.joined - b.joined);
   return { players, battle: raw.battle ?? null };
