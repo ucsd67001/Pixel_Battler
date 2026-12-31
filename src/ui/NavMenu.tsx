@@ -4,7 +4,7 @@
 //   ・バトルの最中は出さない（まちがえて押して、バトルがとちゅうで終わらないように。バトルは「にげる」でぬける）
 //   ・ログインする前は、タイトルとあそびかただけ（ほかの画面は、ログインしてから遊ぶため）
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useUser } from '../lib/firebase';
 
 export type NavTarget = 'title' | 'pick' | 'story' | 'room' | 'create' | 'hangar' | 'items' | 'mypage' | 'ranking' | 'about';
@@ -36,8 +36,18 @@ const GROUPS: { label: string; items: { to: NavTarget; label: string; login?: bo
   },
 ];
 
-export function NavMenu({ current, onGo }: { current: NavTarget | null; onGo: (to: NavTarget) => void }) {
-  const [open, setOpen] = useState(false);
+export function NavMenu({
+  current,
+  onGo,
+  open,
+  setOpen,
+}: {
+  current: NavTarget | null;
+  onGo: (to: NavTarget) => void;
+  /** 開いているかは App が持つ（スマホの「もどる」で、とじられるように。src/lib/screens.ts） */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const user = useUser();
   // 本番では、ログインしてから遊ぶ（手元はログインのしくみが無いので、そのまま遊べる）
   const needLogin = !import.meta.env.DEV && !user;
@@ -46,10 +56,10 @@ export function NavMenu({ current, onGo }: { current: NavTarget | null; onGo: (t
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, setOpen]);
   const go = (to: NavTarget) => {
-    setOpen(false);
-    if (to !== current) onGo(to);
+    if (to !== current) onGo(to); // ほかの画面へ行くと、メニューもとじる
+    else setOpen(false);
   };
   return (
     <>

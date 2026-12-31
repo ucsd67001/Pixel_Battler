@@ -15,6 +15,7 @@ import { Term } from './Term';
 import { elementTip, GLOSSARY } from '../game/glossary';
 import { playBgm, sfx, stopBgm, type BgmName } from '../lib/sfx';
 import { mulberry32 } from '../game/random';
+import { resumeHistory, setBackGuard } from '../lib/screens';
 import type { NetBattle } from '../net/room';
 import { endRecord, startRecord, type BattleTicket } from '../game/player';
 import type { RecordMode } from '../game/record';
@@ -212,6 +213,8 @@ export function Battle({
   const [speed, setSpeed] = useState(1);
   const [round, setRound] = useState(1);
   const [cinema, setCinema] = useState(false);
+  const [asking, setAsking] = useState(false); // 「バトルをやめますか？」を出しているか
+  const [no3d, setNo3d] = useState(false); // 3D を出せず、バトルを始められない
   const pick = useRef<((a: ActionType) => void) | null>(null);
   const alive = useRef(true);
   const pid = useRef(0);
@@ -256,6 +259,24 @@ export function Battle({
     if (net && !st.over) net.quit(moveNo.current);
     onExit();
   };
+  // スマホの「もどる」：とちゅうなら、やめるかどうかを聞く。決着のあとは、すぐもどる（行き先は「にげる」と同じ）
+  const back = useRef(() => true);
+  back.current = () => {
+    if (phase === 'over' || no3d) leave();
+    else setAsking(true);
+    return true;
+  };
+  useEffect(() => {
+    setBackGuard(() => back.current());
+    return () => setBackGuard(null);
+  }, []);
+  const keepOn = () => {
+    setAsking(false);
+    resumeHistory();
+  };
+  useEffect(() => {
+    if (phase === 'over' && asking) keepOn(); // 聞いているあいだに決着がついたら、結果を見せる
+  }, [phase, asking]);
   useEffect(() => {
     speedRef.current = speed;
     if (stage.current) stage.current.speed = speed;
@@ -497,6 +518,10 @@ export function Battle({
       <StageView
         mode="battle"
         className="stage"
+        onFail={() => {
+          stopBgm(0.4);
+          setNo3d(true);
+        }}
         onReady={(s) => {
           stage.current = s;
           s.speed = speedRef.current;
@@ -558,6 +583,35 @@ export function Battle({
       {splash && (
         <div className="splash" key={splash}>
           {splash}
+        </div>
+      )}
+
+      {(no3d || asking) && (
+        <div className="ask-layer">
+          {no3d ? (
+            <div className="notice" role="alert">
+              <div className="notice-title">3D を 出せませんでした</div>
+              <p>バトルには、3D を出せる画面が いります。ブラウザを 一度とじて 開き直すか、ほかのスマホや パソコンで ためしてください。</p>
+              <div className="actions">
+                <button className="btn primary" onClick={leave}>
+                  もどる
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="notice" role="alertdialog" aria-label="バトルをやめますか？">
+              <div className="notice-title">バトルを やめますか？</div>
+              <p>{net ? 'やめると、あいてに「ぬけました」と 伝わります。' : 'とちゅうで やめると、このバトルは なかったことに なります。'}</p>
+              <div className="actions">
+                <button className="btn primary" autoFocus onClick={keepOn}>
+                  バトルを 続ける
+                </button>
+                <button className="btn ghost danger" onClick={leave}>
+                  やめる
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

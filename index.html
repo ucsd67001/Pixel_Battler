@@ -31,7 +31,20 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- 読みこみ中と、読みこめなかったときの言葉。ゲームの画面が出ると、消える（真っ白のままにしない。2026-12-31） -->
+    <div id="root">
+      <style>
+        .boot { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center;
+          padding: 24px; text-align: center; background: #060a16; color: #cfe6ff; font: 700 15px/1.8 sans-serif; }
+        .boot p { margin: 0; }
+        .boot .late { opacity: 0; animation: bootLate 0.3s 10s forwards; }
+        @keyframes bootLate { to { opacity: 1; } }
+      </style>
+      <div class="boot">
+        <p>読みこんでいます…</p>
+        <p class="late">なかなか 始まらないときは、ページを 読みこみ直すか、<br />ほかのブラウザや スマホで ためしてください。</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -88,10 +88,10 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:s
 | `server/common.ts` | ロボとアイテムの両方が使う部品（OpenAI の呼び方・写真の形の確かめ・取り置きの形） |
 | `functions/src/index.ts` | Firebase の窓口の入り口。ログインを確かめて、窓口の表（`/api/` のあとの名前 → 中身）から呼ぶ。`route.ts`＝窓口の形、`store.ts`＝Firestore の置き場所・設計図の取り置き・一日の回数 |
 | `functions/src/routes/` | 窓口の中身。`make.ts`＝写真から作る（`analyze`・`items`）、`robots.ts`＝ガレージのロボ（`robots`・`robots/fix`・`robots/equip`・`robots/win`・`garage`）、`battle.ts`＝戦績（`battle/start`・`battle/end`）、`others.ts`＝みんなのロボと戦績（`rival`・`ranking`・`profile`） |
-| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`local.ts`＝このスマホの中の読み書き、`sfx.ts`＝効果音 |
+| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`local.ts`＝このスマホの中の読み書き、`screens.ts`＝画面の行き来とスマホの「もどる」、`sfx.ts`＝効果音 |
 | `src/game/` | ゲームの決まり（画面と切り離した計算）。`battle.ts`＝バトル、`stats.ts`＝数値、`data.ts`＝スキル・特性・属性の表、`level.ts`＝レベルと経験値、`story.ts`＝章の中身、`progress.ts`＝ストーリーの進み具合（サーバーも使う）、`minions.ts`＝手下36体、`thinkers.ts`＝10章から先の人物、`cpu.ts`＝コンピュータの敵と考え方、`garage.ts`＝ガレージ、`player.ts`＝プレイヤーの記録（進み具合・戦績・ニックネーム）の読み書き、`clean.ts`＝届いた設計図を決まった形にそろえる部品、`record.ts`＝戦績の決まり、`profile.ts`＝ニックネームの決まり、`ranking.ts`＝ランキングの並べ方、`items.ts`＝アイテム（武器と防具）の種類・持ち味・強さ（どれもサーバーも使う）、`itemBox.ts`＝アイテムの置き場 |
 | `src/three/` | 3D。`robot.ts`＝部品を組むロボとポーズ、`stage.ts`＝バトル場と演出、`effects.ts`＝光・ビーム・斬撃 |
-| `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`）・いくつかの画面で使う小さな部品（`parts.tsx`） |
+| `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`）・画面を出せないときの案内（`ErrorBoundary.tsx`）・いくつかの画面で使う小さな部品（`parts.tsx`） |
 | `scripts/` | `sim.ts`＝釣り合いの確かめ（`npm run sim`）、`tune-minions.ts`＝手下の強さ合わせ（`npm run tune:minions`）、`battle-lib.ts`＝その二つの共通の部品、`check-kanji.mjs`＝習わない漢字の点検、`compare.mjs`（と `compare/`）＝前のコミットといまのファイルが同じ動きかを、サーバーの窓口と勝率で比べる（`npm run check:same`。約30秒）、`make-icons.mjs`＝ファビコンの PNG とシェアの画像（`public/og.png`）を作る（`npm run icons`。`npm run dev` を起こしてから） |
 
 ### 決めたこと

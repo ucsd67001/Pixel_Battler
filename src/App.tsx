@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useScreens } from './lib/screens';
 import { isMuted, setMuted, sfx, unlockAudio } from './lib/sfx';
 import type { Character } from './game/types';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Title } from './ui/Title';
 import { About } from './ui/About';
 import { MyPage } from './ui/MyPage';
@@ -42,26 +44,25 @@ type Screen =
 
 export function App() {
   // あそびかたのページは、URL の #about でも開ける（友達やおうちの人に、そのページを教えられるように）
-  const [screen, setScreen] = useState<Screen>(() => (location.hash === '#about' ? { name: 'about' } : { name: 'title' }));
-  const fight = (char: Character) => setScreen({ name: 'battle', char, key: Date.now() });
-  const clearHash = () => {
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  };
-  const title = () => {
-    clearHash();
-    setScreen({ name: 'title' });
-  };
-  const about = () => {
-    history.replaceState(null, '', `${location.pathname}${location.search}#about`);
-    setScreen({ name: 'about' });
-  };
+  // 画面の行き来は useScreens（スマホの「もどる」で、前の画面にもどれるように）
+  const { screen, menu, go, setMenu } = useScreens<Screen>(
+    () => (location.hash === '#about' ? { name: 'about' } : { name: 'title' }),
+    (s) => (s.name === 'about' ? '#about' : ''),
+    (from) => {
+      if (from.name === 'netbattle') from.net.close();
+      if (from.name === 'room') leaveRoom();
+    },
+  );
+  const fight = (char: Character) => go({ name: 'battle', char, key: Date.now() });
+  const title = () => go({ name: 'title' });
+  const about = () => go({ name: 'about' });
   const [muted, setMutedState] = useState(isMuted());
 
   // ふたりで対戦の部屋（部屋の画面とバトルの画面をまたいで、入ったままにする）
   const [session, setSession] = useState<RoomSession | null>(null);
   const sessionRef = useRef<RoomSession | null>(null);
   sessionRef.current = session;
-  const onNetBattle = useCallback((net: NetBattle) => setScreen({ name: 'netbattle', char: net.me, net, key: Date.now() }), []);
+  const onNetBattle = useCallback((net: NetBattle) => go({ name: 'netbattle', char: net.me, net, key: Date.now() }), [go]);
   const leaveRoom = () => {
     session?.leave();
     session?.close();
@@ -99,7 +100,7 @@ export function App() {
   // スマホのメニュー（src/ui/NavMenu.tsx）から、ほかの画面へ
   const startPick = () => {
     void prefetchRival(); // あいてになる、ほかの人のロボを先にもらっておく（コンピュータと対戦だけ）
-    setScreen({ name: 'pick' });
+    go({ name: 'pick' });
   };
   const navGo = (to: NavTarget) => {
     // ふたりで対戦の部屋からほかの画面へ行くときは、部屋から出る（「◀ タイトル」と同じ）
@@ -107,10 +108,13 @@ export function App() {
     if (to === 'title') title();
     else if (to === 'about') about();
     else if (to === 'pick') startPick();
-    else {
-      clearHash();
-      setScreen({ name: to } as Screen);
-    }
+    else go({ name: to } as Screen);
+  };
+  // 画面を出せなかったとき（ErrorBoundary）の「タイトルにもどる」。部屋にいたら、部屋からも出る
+  const giveUp = () => {
+    if (screen.name === 'netbattle') screen.net.close();
+    leaveRoom();
+    title();
   };
   // いまの画面が、メニューのどれにあたるか（ストーリーの中の画面は「ストーリーモード」）
   const navCurrent: NavTarget | null =
@@ -129,8 +133,10 @@ export function App() {
 
   return (
     <>
-      {renderScreen()}
-      {!inBattle && <NavMenu current={navCurrent} onGo={navGo} />}
+      <ErrorBoundary resetKey={screen} onTitle={giveUp}>
+        {renderScreen()}
+      </ErrorBoundary>
+      {!inBattle && <NavMenu current={navCurrent} onGo={navGo} open={menu} setOpen={setMenu} />}
       {muteBtn}
     </>
   );
@@ -141,14 +147,14 @@ export function App() {
         return (
           <Title
             onAbout={about}
-            onMyPage={() => setScreen({ name: 'mypage' })}
-            onRanking={() => setScreen({ name: 'ranking' })}
-            onCreate={() => setScreen({ name: 'create' })}
-            onHangar={() => setScreen({ name: 'hangar' })}
-            onItems={() => setScreen({ name: 'items' })}
+            onMyPage={() => go({ name: 'mypage' })}
+            onRanking={() => go({ name: 'ranking' })}
+            onCreate={() => go({ name: 'create' })}
+            onHangar={() => go({ name: 'hangar' })}
+            onItems={() => go({ name: 'items' })}
             onPick={startPick}
-            onRoom={() => setScreen({ name: 'room' })}
-            onStory={() => setScreen({ name: 'story' })}
+            onRoom={() => go({ name: 'room' })}
+            onStory={() => go({ name: 'story' })}
           />
         );
       case 'about':
@@ -156,13 +162,13 @@ export function App() {
       case 'mypage':
         return <MyPage onBack={title} />;
       case 'ranking':
-        return <Ranking onBack={title} onMyPage={() => setScreen({ name: 'mypage' })} />;
+        return <Ranking onBack={title} onMyPage={() => go({ name: 'mypage' })} />;
       case 'create':
         return <Create onFight={fight} onBack={title} initialMake={screen.make} />;
       case 'hangar':
         return <Hangar onFight={fight} onBack={title} />;
       case 'items':
-        return <Items onBack={title} onCreate={() => setScreen({ name: 'create', make: 'item' })} />;
+        return <Items onBack={title} onCreate={() => go({ name: 'create', make: 'item' })} />;
       case 'pick':
         return <Hangar pick onFight={fight} onBack={title} />;
       case 'battle':
@@ -178,13 +184,13 @@ export function App() {
       case 'room':
         return <Room session={session} setSession={setSession} onBattle={onNetBattle} onBack={() => { leaveRoom(); title(); }} />;
       case 'story':
-        return <StoryMap onChapter={(no) => setScreen({ name: 'chapter', no })} onBack={title} />;
+        return <StoryMap onChapter={(no) => go({ name: 'chapter', no })} onBack={title} />;
       case 'chapter':
         return (
           <ChapterView
             no={screen.no}
-            onFight={(slot) => setScreen({ name: 'storypick', no: screen.no, slot })}
-            onBack={() => setScreen({ name: 'story' })}
+            onFight={(slot) => go({ name: 'storypick', no: screen.no, slot })}
+            onBack={() => go({ name: 'story' })}
           />
         );
       case 'storypick': {
@@ -201,9 +207,9 @@ export function App() {
               'ロボは、自分のレベルの強さで戦います。'
             }
             backLabel="◀ 章の画面"
-            onBack={() => setScreen({ name: 'chapter', no })}
+            onBack={() => go({ name: 'chapter', no })}
             story
-            onFight={(c, loadout) => setScreen({ name: 'storybattle', no, slot, seed: c.seed, loadout, key: Date.now() })}
+            onFight={(c, loadout) => go({ name: 'storybattle', no, slot, seed: c.seed, loadout, key: Date.now() })}
           />
         );
       }
@@ -215,16 +221,16 @@ export function App() {
             slot={screen.slot}
             seed={screen.seed}
             loadout={screen.loadout}
-            onNext={(slot, seed) => setScreen({ name: 'storybattle', no: screen.no, slot, seed, loadout: screen.loadout, key: Date.now() })}
-            onPick={(slot) => setScreen({ name: 'storypick', no: screen.no, slot })}
-            onChapter={(no) => setScreen({ name: 'chapter', no })}
-            onMap={() => setScreen({ name: 'story' })}
+            onNext={(slot, seed) => go({ name: 'storybattle', no: screen.no, slot, seed, loadout: screen.loadout, key: Date.now() })}
+            onPick={(slot) => go({ name: 'storypick', no: screen.no, slot })}
+            onChapter={(no) => go({ name: 'chapter', no })}
+            onMap={() => go({ name: 'story' })}
           />
         );
       case 'netbattle': {
         const back = () => {
           screen.net.close();
-          setScreen({ name: 'room' });
+          go({ name: 'room' });
         };
         return <Battle key={screen.key} player={screen.char} net={screen.net} record="room" onExit={back} onRematch={back} />;
       }

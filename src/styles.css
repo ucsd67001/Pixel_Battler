@@ -2892,3 +2892,44 @@ button {
 @keyframes navSlide {
   from { transform: translateX(100%); }
 }
+
+/* ── 案内（画面を出せないとき・3D を出せないとき・バトルをやめるか聞くとき。2026-12-31） ── */
+.notice {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 22px 20px;
+  text-align: center;
+  line-height: 1.8;
+  background: rgba(10, 16, 34, 0.96);
+  border: 1px solid var(--panel-line);
+}
+.notice-title {
+  font-size: 19px;
+  font-weight: 900;
+}
+.notice p {
+  margin: 10px 0 0;
+}
+.notice .err-detail {
+  display: block;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.ask-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  background: rgba(3, 5, 12, 0.72);
+}
+.no3d {
+  position: absolute;
+  top: 40%;
+  left: 16px;
+  right: 16px;
+  text-align: center;
+  color: var(--muted);
+}
