@@ -38,6 +38,7 @@
 ## 作業の作法
 
 - 直したら：`npx tsc --noEmit` と `npm run check:kanji`。バトルの数字を変えたら `npm run sim`
+- 動きを変えない整理をしたら：`npm run check:same`（前のコミットと比べる。約30秒。`-- <版>` で別の版と、`-- --api`・`-- --sim` で片方だけ）。窓口を足したら `scripts/compare/api.mjs` に頼みを足す。画面・`firestore.rules`・本物の AI は、これでは確かめられない
 - **本番に出す手順**（`npm run deploy` でも同じ）：
   1. `npm run build`
   2. `npm run build:functions`（⚠️ 忘れると、サーバーに古いコードが出る）
@@ -63,4 +64,5 @@
 - **ガード＆リペア**：守る（ダメージ6割カット）＋最大HPの8%回復。続けて使うと回復なし。25ラウンドで引き分け
 - **ストーリー**：章の敵は Lv 3N−2・手下4体のうち2体は別の属性・乱入なし（2026-11-23、持ち主が決めた）。進み具合の決まりは `src/game/progress.ts`（サーバーも使うので、敵の中身と分けてある）。手下を変えたら `npm run tune:minions`
 - **戦績**（2026-11-25 から）：プレイヤーは `users/{uid}` の `stats`、ロボはガレージのロボの `record`。書くのはサーバーだけ（`/api/battle/start` の整理券 → `/api/battle/end`。ストーリーの勝ちは `/api/robots/win`）。決まりは `src/game/record.ts`。呼び名は「ロボ」にそろえる（「キャラ」は使わない）
+- **サーバーの窓口**（2026-12-31 に分けた）：`functions/src/index.ts` はログインの確かめと窓口の表だけ。中身は `functions/src/routes/`、置き場所と一日の回数は `functions/src/store.ts`。窓口を足すときは、`routes/` に書いて表に一行足す
 - **サーバーを呼ぶ**のは `src/lib/api.ts` の `postApi`（ログインの印を付ける）。写真の印の形は `src/game/spec.ts` の `isHash`
