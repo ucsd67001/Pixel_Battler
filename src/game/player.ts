@@ -2,7 +2,7 @@
 //   ・ログインしているとき：クラウド（Firestore の users/{uid} の story・stats・nickname）。見るのは本人だけ、書くのはサーバーだけ
 //   ・手元（npm run dev）・ログインしていないとき：このスマホの中（localStorage）
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import type { Character } from './types';
 import { findBySeed, updateCharacter } from './storage';
@@ -11,6 +11,7 @@ import { checkNickname, readNickname } from './profile';
 import { addResult, EMPTY_RECORD, MIN_BATTLE_MS, readRecord, type BattleRecord, type BattleResult, type RecordMode } from './record';
 import { CLOUD, currentUser, firestore, useCloudUser } from '../lib/firebase';
 import { postApi } from '../lib/api';
+import { useFeed } from '../lib/feed';
 import { readLocal, writeLocal } from '../lib/local';
 
 // ── ストーリーの進み具合 ──
@@ -26,12 +27,11 @@ export function saveLocalStory(p: StoryProgress) {
 
 /**
  * users/{uid} の欄を一つ読むフック（ストーリーの進み具合・戦績・ニックネームが使う）。
- *   ・クラウド：onSnapshot（同じ文書を見るフックが何本あっても、Firestore の SDK が一本にまとめて読む）
+ *   ・クラウド：onSnapshot（同じ文書を見るフックが何本あっても一本。画面をまたいで使い回す＝src/lib/feed.ts）
  *   ・手元・ログインしていないとき：loadLocal で読む（watchers に知らせが来たら読み直す）
  * 読みこみ中は null。読めなかったときは failed
  */
 function useUserField<T>(
-  tag: string,
   read: (data: Record<string, unknown> | undefined) => T,
   loadLocal: () => T,
   watchers: Set<() => void>,
@@ -39,31 +39,24 @@ function useUserField<T>(
 ): { value: T | null; uid: string | null } {
   const { user, db, uid } = useCloudUser();
   const [local, setLocal] = useState(loadLocal);
-  const [cloud, setCloud] = useState<T | null>(null);
   useEffect(() => {
     const f = () => setLocal(loadLocal());
     watchers.add(f);
     return () => void watchers.delete(f);
   }, []); // loadLocal と watchers は、どれもこのファイルの中の決まったもの（変わらない）
-  useEffect(() => {
-    setCloud(null);
-    if (!uid || !db) return;
-    return onSnapshot(
-      doc(db, 'users', uid),
-      (s) => setCloud(read(s.data())),
-      (e) => {
-        console.warn(`[${tag}]`, e);
-        setCloud(failed);
-      },
-    );
-  }, [uid, db]);
+  const feed = useFeed<Record<string, unknown>>(uid, 'me', (next, fail) =>
+    onSnapshot(doc(db!, 'users', uid!), (s) => next(s.data() ?? {}), fail),
+  );
+  // read は、どれもこのファイルの中の決まったもの
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const cloud = useMemo(() => (feed.failed ? failed : feed.value && read(feed.value)), [feed.failed, feed.value]);
   const value = uid ? cloud : user === undefined && CLOUD ? null : local;
   return { value, uid };
 }
 
 /** ストーリーの進み具合（読みこみ中は null） */
 export function useStory(): StoryProgress | null {
-  return useUserField('story', (d) => readStory(d?.story), loadLocalStory, storyWatchers, EMPTY_STORY).value;
+  return useUserField((d) => readStory(d?.story), loadLocalStory, storyWatchers, EMPTY_STORY).value;
 }
 
 // ── 戦績（2026-11-25。src/game/record.ts） ──
@@ -82,7 +75,7 @@ export function addLocalResult(seed: string, mode: RecordMode | 'story', result:
 
 /** プレイヤーの戦績（読みこみ中は null） */
 export function useStats(): BattleRecord | null {
-  return useUserField('stats', (d) => readRecord(d?.stats), loadLocalStats, statsWatchers, EMPTY_RECORD).value;
+  return useUserField((d) => readRecord(d?.stats), loadLocalStats, statsWatchers, EMPTY_RECORD).value;
 }
 
 // ── ニックネーム（2026-11-25。src/game/profile.ts） ──
@@ -103,7 +96,7 @@ export class NicknameError extends Error {}
 
 /** 自分のニックネーム（読みこみ中は null。決めていなければ ''）と、決める・変える（空で消す） */
 export function useNickname(): { nickname: string | null; save(n: string): Promise<string> } {
-  const { value: nickname, uid } = useUserField('nickname', (d) => readNickname(d?.nickname), loadLocalNick, nickWatchers, '');
+  const { value: nickname, uid } = useUserField((d) => readNickname(d?.nickname), loadLocalNick, nickWatchers, '');
   const save = async (n: string): Promise<string> => {
     const r = checkNickname(n);
     if (!r.ok) throw new NicknameError(r.reason);

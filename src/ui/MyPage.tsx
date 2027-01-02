@@ -166,7 +166,7 @@ export function MyPage({ onBack }: { onBack: () => void }) {
             ロボ
           </h2>
           <p>
-            ガレージ：<b>{garage.list.length}</b> / {garage.limit}体
+            ガレージ：<b>{garage.ready ? garage.list.length : '…'}</b> / {garage.limit}体
             {top && (
               <>
                 <br />

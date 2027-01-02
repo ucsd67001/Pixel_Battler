@@ -5,7 +5,7 @@
 //   ・ログインしたとき、このスマホの中にあるロボを、一度だけクラウドへ移す（移せたものは、このスマホから消す）
 //   ・手元（npm run dev）では、いつもこのスマホの中に入れる（/api/robots が無いため）
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import type { Character } from './types';
 import { deleteCharacter, findBySeed, garageFullMsg, GARAGE_LIMIT, loadHangar, saveCharacter, updateCharacter } from './storage';
@@ -15,6 +15,7 @@ import { storyWin, type WinResult } from './level';
 import { addLocalResult, loadLocalStory, saveLocalStory } from './player';
 import { CLOUD, currentUser, firestore, useCloudUser } from '../lib/firebase';
 import { postApi } from '../lib/api';
+import { patchFeed, useFeed } from '../lib/feed';
 
 export class GarageFullError extends Error {
   constructor(limit: number = GARAGE_LIMIT) {
@@ -135,11 +136,25 @@ export interface Garage {
   win(c: Character, chapter: number, slot: number): Promise<WinResult>;
 }
 
+/** 持たせているアイテムをかえた姿（null で外す） */
+function withItemSeed(c: Character, item: string | null): Character {
+  const next = { ...c };
+  if (item) next.itemSeed = item;
+  else delete next.itemSeed;
+  return next;
+}
+
 export function useGarage(): Garage {
   const { user, db, uid } = useCloudUser();
   const [local, setLocal] = useState(loadHangar);
-  const [cloud, setCloud] = useState<Character[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  // クラウドの一覧は、画面をまたいで使い回す（src/lib/feed.ts）。次の画面では、待たずにすぐ出る
+  const { value: cloud, failed } = useFeed<Character[]>(uid, 'robots', (next, fail) =>
+    onSnapshot(
+      query(collection(db!, 'users', uid!, 'robots'), orderBy('createdAt', 'desc')),
+      (s) => next(s.docs.map((d) => d.data() as Character)),
+      fail, // クラウドが読めないときは、このスマホのガレージで遊べるようにする
+    ),
+  );
   const [left, setLeft] = useState(0);
   // クラウドへ移したあと、このスマホに残っているロボを数え直す
   const showLeft = () => {
@@ -147,30 +162,14 @@ export function useGarage(): Garage {
     setLeft(loadHangar().length);
   };
 
+  const moved = useRef<string | null>(null); // このスマホのロボを移すのは、画面を開いて一覧を読めたときに一度
   useEffect(() => {
-    setCloud(null);
-    setFailed(false);
-    if (!uid || !db) return;
-    let first = true;
-    return onSnapshot(
-      query(collection(db, 'users', uid, 'robots'), orderBy('createdAt', 'desc')),
-      (s) => {
-        const list = s.docs.map((d) => d.data() as Character);
-        setCloud(list);
-        fixTexts(list, true, () => undefined);
-        if (first) {
-          first = false;
-          if (loadHangar().length)
-            moveLocal(uid, new Set(list.map((c) => c.seed))).then(showLeft);
-        }
-      },
-      (e) => {
-        // クラウドが読めないときは、このスマホのガレージで遊べるようにする
-        console.warn('[garage]', e);
-        setFailed(true);
-      },
-    );
-  }, [uid, db]);
+    if (!uid || !cloud) return;
+    fixTexts(cloud, true, () => undefined);
+    if (moved.current === uid) return;
+    moved.current = uid;
+    if (loadHangar().length) moveLocal(uid, new Set(cloud.map((c) => c.seed))).then(showLeft);
+  }, [uid, cloud]);
 
   const isCloud = !!uid && !failed;
   const list = isCloud ? (cloud ?? []) : local;
@@ -217,16 +216,23 @@ export function useGarage(): Garage {
 
   const equip = async (c: Character, item: string | null) => {
     if (isCloud) {
-      const r = await postApi('/api/robots/equip', { hash: c.seed, item }, { needLogin: true });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return; // 一覧は onSnapshot で新しくなる
+      // サーバーの返事を待たずに、先に画面を変える（2027-01-02。変わったことが分からない、という声から）。しまえなかったら、もとにもどす
+      const before = c.itemSeed ?? null;
+      const show = (from: string | null, to: string | null) =>
+        patchFeed<Character[]>(`${uid}/robots`, (l) => l.map((x) => (x.seed === c.seed && (x.itemSeed ?? null) === from ? withItemSeed(x, to) : x)));
+      show(before, item);
+      try {
+        const r = await postApi('/api/robots/equip', { hash: c.seed, item }, { needLogin: true });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      } catch (e) {
+        show(item, before);
+        throw e;
+      }
+      return; // このあと、ほんとうの一覧が onSnapshot で届く
     }
     const cur = findBySeed(c.seed);
     if (!cur) throw new Error('not found');
-    const next = { ...cur };
-    if (item) next.itemSeed = item;
-    else delete next.itemSeed;
-    updateCharacter(next);
+    updateCharacter(withItemSeed(cur, item));
     setLocal(loadHangar());
   };
 

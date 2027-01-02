@@ -279,7 +279,7 @@ export function chooseAction(st: BattleState, side: Side, rng: Rng): ActionType 
   if (me.gauge >= MAX_GAUGE) return 'ultimate';
   if (skillOk && kind === 'heal' && hpRatio < 0.45) return 'skill';
   if (skillOk && (kind === 'fortify' || kind === 'counter') && op.gauge >= MAX_GAUGE) return 'skill';
-  if (op.gauge >= MAX_GAUGE && rng() < 0.5) return 'guard';
+  if (op.gauge >= MAX_GAUGE && !me.lastGuard && rng() < 0.5) return 'guard'; // 続けると守れないので、続けない
   if (skillOk && SKILL_TABLE[kind].damaging && rng() < 0.7) return 'skill';
   if (skillOk && kind === 'powerup' && !me.buffs.some((b) => b.label === 'こうげきアップ')) return 'skill';
   if (skillOk && kind === 'fortify' && hpRatio < 0.7 && !me.buffs.some((b) => b.label === 'ぼうぎょアップ'))

@@ -84,6 +84,7 @@ export function BattlePrep({
         <div className="prep-note">
           {sel.itemSeed ? '持たせているアイテムは使わずに、' : ''}
           {sel.spec.name}だけで戦います。
+          {!sel.itemSeed && ' 武器や防具を 持たせるときは、上の「アイテム」をおしてね。'}
         </div>
       )}
       {loadout.mode === 'fusion' && !others.length && <div className="prep-note">ロボが2体いると、合体できます。</div>}

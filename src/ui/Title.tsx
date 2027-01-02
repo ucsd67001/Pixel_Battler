@@ -59,7 +59,8 @@ export function Title({
   const user = useUser();
   const peek = useRoomPeek();
   const waiting = peek?.players.length === 1;
-  const hangar = useGarage().list;
+  const garage = useGarage();
+  const hangar = garage.list;
   const items = useItemBox().list;
   const [ai, setAi] = useState<Health | null>(null);
   useEffect(() => {
@@ -120,6 +121,7 @@ export function Title({
         ) : (
         <div className="menu">
           {/* 並び：コンピュータと対戦・ストーリーモード・ふたりで対戦・写真から作る（2026-11-25、持ち主の希望） */}
+          {!garage.ready && <div className="status-line">ガレージを 読みこんでいます…</div>}
           {latest && (
             <button className="btn primary big" onClick={onPick}>
               コンピュータと対戦
@@ -134,7 +136,7 @@ export function Title({
             ふたりで対戦
             {peek && <small>{roomLabel(peek)}</small>}
           </button>
-          <button className={`btn big${latest ? '' : ' primary'}`} onClick={onCreate}>
+          <button className={`btn big${latest || !garage.ready ? '' : ' primary'}`} onClick={onCreate}>
             写真から作る
           </button>
           {(hangar.length > 0 || items.length > 0) && (

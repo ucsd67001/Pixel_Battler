@@ -70,7 +70,7 @@ export function Hangar({
         </button>
         <span className="bar-title">{barTitle ?? (pick ? 'VS COMPUTER' : 'GARAGE')}</span>
         <span className="bar-right garage-count">
-          {list.length} / {garage.limit}体
+          {garage.ready ? `${list.length} / ${garage.limit}体` : '…'}
         </span>
       </header>
       {pick ? (

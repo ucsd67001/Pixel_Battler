@@ -62,7 +62,7 @@ for (const [name, tbl] of [
 
 // ── レベル（2026-11-23。src/game/level.ts）──
 // ランダムなロボを、ランダムな敵九体と、レベルを変えて戦わせる。
-//   ・同じレベルどうしなら、Lv1 でも Lv99 でも、行動数と引き分けがほぼ同じになるのがよい
+//   ・同じレベルどうしなら、Lv1 でも Lv99 でも、行動数と時間切れがほぼ同じになるのがよい
 //   ・レベルが上のほうが、はっきり勝ちやすくなるのがよい
 const M = 4000;
 console.log('レベル（自分 対 敵）：');
@@ -75,10 +75,10 @@ for (const [me, them] of [[1, 1], [50, 50], [99, 99], [2, 1], [5, 1], [11, 1], [
     const c = atLevel(randomRobot(seed), me);
     const st = fight(c, atLevel(pick(CPU_CHARACTERS), them));
     if (st.winner === 0) w++;
-    if (st.draw) draw++;
+    if (st.timeUp) draw++;
     n += st.turn;
   }
-  console.log(`  Lv${me} 対 Lv${them}：勝率 ${pct(w, M)}  平均の行動数 ${(n / M).toFixed(1)}  引き分け ${pct(draw, M)}`);
+  console.log(`  Lv${me} 対 Lv${them}：勝率 ${pct(w, M)}  平均の行動数 ${(n / M).toFixed(1)}  時間切れ ${pct(draw, M)}`);
 }
 
 // ── ストーリー（2026-11-23。src/game/story.ts・minions.ts）──

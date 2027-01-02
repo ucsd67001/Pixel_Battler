@@ -71,7 +71,7 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:s
 | コマンド | 中身 |
 |---|---|
 | アタック | ふつうのこうげき。必殺ゲージがたまる |
-| ガード＆リペア | 次の自分の番まで、受けるダメージが6割減。最大HPの8%回復（続けて使うと回復なし）。SP+15・ゲージ+10 |
+| ガード＆リペア | 次の自分の番まで、受けるダメージが6割減。最大HPの8%回復。SP+15・ゲージ+10。2回続けると、ダメージがへらず、回復もしない（2027-01-02 から） |
 | スキル | SPを使う。ロボごとに9種類のどれか（強打・連打・ドレイン・ブレイク・回復・パワーアップ・ガードアップ・のろい・カウンター）。使ったあと休みがある |
 | 必殺技 | 必殺ゲージが MAX のときだけ。3倍のパワー・カットインつき。5種類の型（ビーム・スラッシュ・流星・大ばくはつ・ラッシュ） |
 
@@ -88,7 +88,7 @@ cd C:\Users\ucsd6\OneDrive\デスクトップ\pixelbattler; firebase functions:s
 | `server/common.ts` | ロボとアイテムの両方が使う部品（OpenAI の呼び方・写真の形の確かめ・取り置きの形） |
 | `functions/src/index.ts` | Firebase の窓口の入り口。ログインを確かめて、窓口の表（`/api/` のあとの名前 → 中身）から呼ぶ。`route.ts`＝窓口の形、`store.ts`＝Firestore の置き場所・設計図の取り置き・一日の回数 |
 | `functions/src/routes/` | 窓口の中身。`make.ts`＝写真から作る（`analyze`・`items`）、`robots.ts`＝ガレージのロボ（`robots`・`robots/fix`・`robots/equip`・`robots/win`・`garage`）、`battle.ts`＝戦績（`battle/start`・`battle/end`）、`others.ts`＝みんなのロボと戦績（`rival`・`ranking`・`profile`） |
-| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`local.ts`＝このスマホの中の読み書き、`screens.ts`＝画面の行き来とスマホの「もどる」、`sfx.ts`＝効果音 |
+| `src/lib/` | `firebase.ts`＝Google ログイン、`api.ts`＝サーバーの窓口を呼ぶ（ログインの印を付ける `postApi`）、`local.ts`＝このスマホの中の読み書き、`screens.ts`＝画面の行き来とスマホの「もどる」、`feed.ts`＝クラウドの一覧を画面をまたいで使い回す、`sfx.ts`＝効果音 |
 | `src/game/` | ゲームの決まり（画面と切り離した計算）。`battle.ts`＝バトル、`stats.ts`＝数値、`data.ts`＝スキル・特性・属性の表、`level.ts`＝レベルと経験値、`story.ts`＝章の中身、`progress.ts`＝ストーリーの進み具合（サーバーも使う）、`minions.ts`＝手下36体、`thinkers.ts`＝10章から先の人物、`cpu.ts`＝コンピュータの敵と考え方、`garage.ts`＝ガレージ、`player.ts`＝プレイヤーの記録（進み具合・戦績・ニックネーム）の読み書き、`clean.ts`＝届いた設計図を決まった形にそろえる部品、`record.ts`＝戦績の決まり、`profile.ts`＝ニックネームの決まり、`ranking.ts`＝ランキングの並べ方、`items.ts`＝アイテム（武器と防具）の種類・持ち味・強さ（どれもサーバーも使う）、`itemBox.ts`＝アイテムの置き場 |
 | `src/three/` | 3D。`robot.ts`＝部品を組むロボとポーズ、`stage.ts`＝バトル場と演出、`effects.ts`＝光・ビーム・斬撃 |
 | `src/ui/` | 画面（タイトル・あそびかた・マイページ・ランキング・作成・ガレージ・アイテムの置き場・ストーリー・バトル・部屋）と、スマホのメニュー（`NavMenu.tsx`）・画面を出せないときの案内（`ErrorBoundary.tsx`）・いくつかの画面で使う小さな部品（`parts.tsx`） |

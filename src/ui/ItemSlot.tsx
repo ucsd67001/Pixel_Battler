@@ -17,11 +17,11 @@ export function ItemSlot({ c, garage, box }: { c: Character; garage: Garage; box
   const equip = async (seed: string | null) => {
     setBusy(true);
     setErr('');
+    setChoosing(false); // 画面は、先に変わる（garage.equip）
     try {
       await garage.equip(c, seed);
-      setChoosing(false);
     } catch {
-      setErr('持たせられませんでした。電波のよいところで、もう一度ためしてください。');
+      setErr('かえられなかったので、もとに もどしました。電波のよいところで、もう一度ためしてください。');
     } finally {
       setBusy(false);
     }
@@ -32,7 +32,9 @@ export function ItemSlot({ c, garage, box }: { c: Character; garage: Garage; box
       <div className="ab-tag">
         <Term tip={GLOSSARY.itemPerk}>ITEM</Term>
       </div>
-      {held ? (
+      {!box.ready ? (
+        <div className="item-slot-none">アイテムを 読みこんでいます…</div>
+      ) : held ? (
         <div className="item-slot-row">
           {held.thumb ? <img src={held.thumb} alt="" /> : <span className="noimg" />}
           <div className="item-slot-text">
@@ -56,9 +58,10 @@ export function ItemSlot({ c, garage, box }: { c: Character; garage: Garage; box
               外す
             </button>
           )}
+          {busy && <span className="item-slot-busy">ほぞんしています…</span>}
         </div>
       )}
-      {!box.list.length && !held && (
+      {box.ready && !box.list.length && !held && (
         <div className="item-slot-hint">アイテムの置き場に、まだアイテムがありません。「写真から作る」で「アイテム」を選ぶと作れます。</div>
       )}
       {choosing && (

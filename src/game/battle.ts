@@ -31,7 +31,7 @@ export interface Fighter {
   gutsUsed: boolean;
   counter: boolean;
   firstUsed: boolean;
-  lastGuard: boolean; // 前の自分の番もガードだったか（続けてガードしたときは回復しない）
+  lastGuard: boolean; // 前の自分の番もガードだったか（続けてガードしたときは、守れず、回復もしない）
 }
 
 export interface BattleState {
@@ -40,7 +40,8 @@ export interface BattleState {
   active: Side;
   over: boolean;
   winner: Side | null;
-  draw?: boolean; // MAX_ROUND までに決着がつかなかった
+  timeUp?: boolean; // MAX_ROUND までに決着がつかず、残りHPの割合で決めた
+  draw?: boolean; // 時間切れで、残りHPの割合もぴったり同じ
 }
 
 export interface Hit {
@@ -74,7 +75,7 @@ export interface PreTurn {
 export const MAX_GAUGE = 100;
 /** ガードで回復する量（最大HPの割合）。バーコードバトラーの「防御で回復」にならった（2026-11-22） */
 export const GUARD_HEAL = 0.08;
-/** このラウンドまでに決着がつかなければ、引き分け（2026-11-22。いちばん長い戦い方でも22ラウンドで終わる） */
+/** このラウンドまでに決着がつかなければ、残りHPの割合が多いほうの勝ち（2027-01-02。それまでは引き分け） */
 export const MAX_ROUND = 25;
 /** いまのラウンド（自分と相手が一回ずつ動くと、一つ進む） */
 export const roundOf = (st: BattleState) => Math.ceil(st.turn / 2);
@@ -160,9 +161,12 @@ export function endTurn(st: BattleState): string[] {
   st.active = foe(st.active);
   st.turn++;
   if (roundOf(st) > MAX_ROUND) {
+    // HP の数ではなく割合でくらべる（HP の多いロボが、とくをしないように）。ぴったり同じなら、引き分け
+    const [a, b] = st.f.map((f) => f.hp / f.c.stats.hp);
     st.over = true;
-    st.winner = null;
-    st.draw = true;
+    st.timeUp = true;
+    st.winner = a === b ? null : a > b ? 0 : 1;
+    st.draw = a === b;
   }
   return expired;
 }
@@ -256,10 +260,11 @@ export function act(st: BattleState, type: ActionType, rng: Rng): ActionResult {
       break;
     case 'guard':
       res.name = 'ガード＆リペア';
-      A.guarding = true;
+      // 続けてガードすると、守れない（2027-01-02。ふたりともガードを続けて、終わらなくなるのを防ぐ）
+      A.guarding = !A.lastGuard;
       A.sp = Math.min(A.c.stats.sp, A.sp + spFor(A.c, 15));
       addGauge(A, 10);
-      // 守りながら、体勢を立て直して回復する。続けてガードしたときは回復しない（ガードだけをくり返して、終わらなくならないように）
+      // 守りながら、体勢を立て直して回復する。続けてガードしたときは、回復もしない
       if (!A.lastGuard) heal(A.c.stats.hp * GUARD_HEAL);
       break;
     case 'skill': {

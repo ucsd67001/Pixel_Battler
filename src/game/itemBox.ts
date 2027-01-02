@@ -11,6 +11,7 @@ import type { Character } from './types';
 import { GARAGE_LIMIT } from './storage';
 import { useCloudLimit } from './garage';
 import { useCloudUser } from '../lib/firebase';
+import { useFeed } from '../lib/feed';
 import { readLocalList, writeLocalList } from '../lib/local';
 import { AccessError, itemsFullMsg, makeItem } from '../lib/api';
 import type { PreparedImage } from '../lib/image';
@@ -44,8 +45,13 @@ export interface ItemBox {
 export function useItemBox(): ItemBox {
   const { user, db, uid } = useCloudUser();
   const [local, setLocal] = useState(loadLocal);
-  const [cloud, setCloud] = useState<Item[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { value: cloud, failed } = useFeed<Item[]>(uid, 'items', (next, fail) =>
+    onSnapshot(
+      query(collection(db!, 'users', uid!, 'items'), orderBy('createdAt', 'desc')),
+      (s) => next(s.docs.map((d) => d.data() as Item)),
+      fail,
+    ),
+  );
   const cloudMax = useCloudLimit(uid); // 置き場の上限は、ガレージと同じ数（家族は100個、ほかは30個）
 
   useEffect(() => {
@@ -53,20 +59,6 @@ export function useItemBox(): ItemBox {
     watchers.add(f);
     return () => void watchers.delete(f);
   }, []);
-
-  useEffect(() => {
-    setCloud(null);
-    setFailed(false);
-    if (!uid || !db) return;
-    return onSnapshot(
-      query(collection(db, 'users', uid, 'items'), orderBy('createdAt', 'desc')),
-      (s) => setCloud(s.docs.map((d) => d.data() as Item)),
-      (e) => {
-        console.warn('[items]', e);
-        setFailed(true);
-      },
-    );
-  }, [uid, db]);
 
   const isCloud = !!uid && !failed;
   const list = isCloud ? (cloud ?? []) : local;

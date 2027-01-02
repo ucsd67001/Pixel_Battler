@@ -430,6 +430,11 @@ button {
   gap: 8px;
   margin-top: 10px;
 }
+.item-slot-busy {
+  align-self: center;
+  font-size: 12px;
+  color: var(--cyan);
+}
 .item-slot-hint {
   margin-top: 8px;
   font-size: 12px;

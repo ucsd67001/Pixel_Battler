@@ -195,7 +195,9 @@ export function Room({
 
             {(!joined || choosing) && !full && (
               <div className="room-pick">
-                {hangar.length === 0 ? (
+                {!garage.ready ? (
+                  <div className="empty">ガレージを 読みこんでいます…</div>
+                ) : hangar.length === 0 ? (
                   <div className="empty">先に「写真から作る」で、ロボを作ってください。</div>
                 ) : (
                   <>

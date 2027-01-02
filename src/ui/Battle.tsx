@@ -336,6 +336,13 @@ export function Battle({
         await s.attack(a, res.hits.length, onHit);
         break;
       case 'guard':
+        if (!st.f[a].guarding) {
+          // 続けてガードした：守れず、SP とゲージだけたまる
+          setMsg(`${A.spec.name} は 続けて ガード！ でも、守りきれない`);
+          popup(a, '守れない', 'bad');
+          await s.wait(0.6);
+          break;
+        }
         setMsg(res.heal?.amount ? `${A.spec.name} は ガードして 体勢を立て直した` : `${A.spec.name} は ガードしている`);
         popup(a, 'ガード', 'info');
         await s.guard(a);
@@ -469,27 +476,34 @@ export function Battle({
       syncAll();
     }
     if (!alive.current) return;
-    if (st.draw) {
-      // 引き分け：二人とも立ったまま、DRAW
-      setMsg(`${MAX_ROUND}ラウンドで 決着が つかなかった`);
+    if (st.timeUp) {
+      // 時間切れ：二人とも立ったまま、残りHPの割合で決める
+      const left = st.f.map((f) => `${((f.hp / f.c.stats.hp) * 100).toFixed(1)}%`);
+      setMsg(`時間切れ！ 残りHP： ${chars[0].spec.name} ${left[0]} ・ ${chars[1].spec.name} ${left[1]}`);
       stopBgm(1.5);
       setSplash('TIME UP');
       sfx('draw');
       await s.wait(1.4);
       setSplash(null);
-      setMsg('引き分け！ どちらも よく戦った');
-      setResult('draw');
-      setPhase('over');
-      return;
+      await s.wait(1.4); // 残りHPを読めるように
+      if (!alive.current) return;
+      if (st.draw) {
+        setMsg('引き分け！ どちらも よく戦った');
+        setResult('draw');
+        setPhase('over');
+        return;
+      }
     }
     if (st.winner === null) return;
-    const loser = foe(st.winner);
-    setMsg(`${chars[loser].spec.name} は たおれた`);
-    stopBgm(1.5); // 勝ち・負けの音がよく聞こえるように、曲を小さくしていく
-    await s.ko(loser);
-    setSplash('K.O.');
-    await s.wait(1.0);
-    setSplash(null);
+    if (!st.timeUp) {
+      const loser = foe(st.winner);
+      setMsg(`${chars[loser].spec.name} は たおれた`);
+      stopBgm(1.5); // 勝ち・負けの音がよく聞こえるように、曲を小さくしていく
+      await s.ko(loser);
+      setSplash('K.O.');
+      await s.wait(1.0);
+      setSplash(null);
+    }
     await s.victory(st.winner);
     setMsg(st.winner === 0 ? `${player.spec.name} の勝利！` : `${chars[1].spec.name} の勝利…`);
     sfx(st.winner === 0 ? 'win' : 'lose');
@@ -652,7 +666,7 @@ export function Battle({
             </button>
             <button className="cmd guard" data-sfx="select" disabled={!cmdOn} onClick={() => choose('guard')}>
               <span className="cmd-main">ガード＆リペア</span>
-              <span className="cmd-sub">{st.f[0].lastGuard ? 'ダメージ6割カット・回復なし' : 'ダメージ6割カット・回復'}</span>
+              <span className="cmd-sub">{st.f[0].lastGuard ? '続けると 守れない・SPだけ' : 'ダメージ6割カット・回復'}</span>
             </button>
             <button className="cmd skill" data-sfx="select" disabled={!cmdOn || !skillReady} onClick={() => choose('skill')}>
               <span className="cmd-main">{player.skill.name}</span>

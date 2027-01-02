@@ -49,7 +49,7 @@ export function Items({ onBack, onCreate }: { onBack: () => void; onCreate: () =
         </button>
         <span className="bar-title">ITEMS</span>
         <span className="bar-right garage-count">
-          {box.list.length} / {box.limit}個
+          {box.ready ? `${box.list.length} / ${box.limit}個` : '…'}
         </span>
       </header>
       <div className="garage-note">
